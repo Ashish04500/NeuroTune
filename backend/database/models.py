@@ -1,0 +1,94 @@
+
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from backend.database.db import Base
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
+
+
+class EmotionalAssessment(Base):
+    __tablename__ = "emotional_assessments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    reported_mood: Mapped[str] = mapped_column(String(50), nullable=False)
+    mood_intensity: Mapped[int] = mapped_column(Integer, nullable=False)
+    emotional_goal: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    predicted_emotion: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+
+    music_sessions: Mapped[list["MusicSession"]] = relationship(
+        back_populates="assessment",
+        cascade="all, delete-orphan",
+    )
+
+
+class MusicSession(Base):
+    __tablename__ = "music_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    assessment_id: Mapped[int] = mapped_column(
+        ForeignKey("emotional_assessments.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    track_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    artist_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+    ended_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    assessment: Mapped["EmotionalAssessment"] = relationship(
+        back_populates="music_sessions"
+    )
+    feedback: Mapped["UserFeedback | None"] = relationship(
+        back_populates="music_session",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+
+
+class UserFeedback(Base):
+    __tablename__ = "user_feedback"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("music_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+    )
+    rating: Mapped[int] = mapped_column(Integer, nullable=False)
+    mood_after: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    comments: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+
+    music_session: Mapped["MusicSession"] = relationship(
+        back_populates="feedback"
+    )
