@@ -1,0 +1,162 @@
+{
+  "schema_version": "1.0.0",
+  "questionnaire_version": "v1",
+  "missing_response_policy": "never_zero_require_complete",
+  "clinical_vs_nonclinical_separation": true,
+  "automated_emergency_notifications": false,
+  "instruments": {
+    "PSS-10": {
+      "domain": "stress",
+      "implementation_status": "disabled_placeholder",
+      "permission_status": "unverified_pending_permission",
+      "contributes_to_clinical_severity": true,
+      "item_ids": [
+        "STR_01",
+        "STR_02",
+        "STR_03",
+        "STR_04",
+        "STR_05",
+        "STR_06",
+        "STR_07",
+        "STR_08",
+        "STR_09",
+        "STR_10"
+      ],
+      "item_range": [0, 4],
+      "reverse_scored_items": [
+        "STR_04",
+        "STR_05",
+        "STR_07",
+        "STR_08"
+      ],
+      "reverse_formula": "4 - raw_score",
+      "total_range": [0, 40],
+      "severity_bands": null,
+      "notes": "Disabled until reproduction and electronic administration permissions are verified. No invented clinical severity thresholds."
+    },
+    "GAD-7": {
+      "domain": "anxiety",
+      "implementation_status": "active",
+      "permission_status": "pfizer_free_reproduction_no_permission_required",
+      "contributes_to_clinical_severity": true,
+      "item_ids": [
+        "ANX_01",
+        "ANX_02",
+        "ANX_03",
+        "ANX_04",
+        "ANX_05",
+        "ANX_06",
+        "ANX_07"
+      ],
+      "item_range": [0, 3],
+      "reverse_scored_items": [],
+      "total_range": [0, 21],
+      "severity_bands": [
+        {"min": 0, "max": 4, "label": "Minimal anxiety"},
+        {"min": 5, "max": 9, "label": "Mild anxiety"},
+        {"min": 10, "max": 14, "label": "Moderate anxiety"},
+        {"min": 15, "max": 21, "label": "Severe anxiety"}
+      ]
+    },
+    "PHQ-9": {
+      "domain": "depression",
+      "implementation_status": "active",
+      "permission_status": "pfizer_free_reproduction_no_permission_required",
+      "contributes_to_clinical_severity": true,
+      "item_ids": [
+        "DEP_01",
+        "DEP_02",
+        "DEP_03",
+        "DEP_04",
+        "DEP_05",
+        "DEP_06",
+        "DEP_07",
+        "DEP_08",
+        "DEP_09"
+      ],
+      "item_range": [0, 3],
+      "reverse_scored_items": [],
+      "total_range": [0, 27],
+      "severity_bands": [
+        {"min": 0, "max": 4, "label": "Minimal depression"},
+        {"min": 5, "max": 9, "label": "Mild depression"},
+        {"min": 10, "max": 14, "label": "Moderate depression"},
+        {"min": 15, "max": 19, "label": "Moderately severe depression"},
+        {"min": 20, "max": 27, "label": "Severe depression"}
+      ],
+      "safety_trigger": {
+        "question_id": "DEP_09",
+        "trigger_min_score": 1,
+        "independent_follow_up": true,
+        "missing_policy": "undetermined"
+      }
+    },
+    "PROMIS Fatigue 4a": {
+      "domain": "fatigue",
+      "implementation_status": "disabled_placeholder",
+      "permission_status": "unverified_requires_license",
+      "contributes_to_clinical_severity": true,
+      "item_ids": [
+        "FAT_01",
+        "FAT_02",
+        "FAT_03",
+        "FAT_04"
+      ],
+      "item_scoring": "reserved_official_promis_item_scoring",
+      "t_score_conversion_table": "reserved_official_promis_t_score_table",
+      "severity_bands": null,
+      "notes": "Reserved configuration for official PROMIS item-specific scoring and T-score conversion tables. Not fabricated."
+    },
+    "PROMIS Sleep Disturbance 4a": {
+      "domain": "sleep_disturbance",
+      "implementation_status": "disabled_placeholder",
+      "permission_status": "unverified_requires_license",
+      "contributes_to_clinical_severity": true,
+      "item_ids": [
+        "SLP_01",
+        "SLP_02",
+        "SLP_03",
+        "SLP_04"
+      ],
+      "item_scoring": "reserved_official_promis_item_scoring",
+      "t_score_conversion_table": "reserved_official_promis_t_score_table",
+      "severity_bands": null,
+      "notes": "Reserved configuration for official PROMIS item-specific scoring and T-score conversion tables. Not fabricated."
+    },
+    "ASQ candidate": {
+      "domain": "safety_screening",
+      "implementation_status": "disabled_placeholder",
+      "permission_status": "unverified_pending_permission",
+      "contributes_to_clinical_severity": false,
+      "independent_safety_screening": true,
+      "automated_emergency_notifications": false,
+      "item_ids": [
+        "SAF_01",
+        "SAF_02",
+        "SAF_03",
+        "SAF_04",
+        "SAF_05"
+      ],
+      "notes": "Disabled placeholder pending official NIMH ASQ verification and clinical/ethical review."
+    },
+    "Custom": {
+      "domains": [
+        "student_context",
+        "intervention_preferences"
+      ],
+      "implementation_status": "active",
+      "permission_status": "custom_internal",
+      "contributes_to_clinical_severity": false,
+      "item_ids": [
+        "CTX_01",
+        "CTX_02",
+        "CTX_03",
+        "CTX_04",
+        "PREF_01",
+        "PREF_02",
+        "PREF_03"
+      ],
+      "notes": "Contextual and preference items never contribute to clinical severity scores."
+    }
+  }
+}

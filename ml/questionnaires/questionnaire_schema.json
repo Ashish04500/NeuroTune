@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://neurotune.local/schemas/questionnaire_schema.json",
+  "title": "NeuroTune Questionnaire Schema",
+  "description": "JSON Schema Draft 2020-12 definition for NeuroTune versioned questionnaire items and metadata.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "questionnaire_version",
+    "title",
+    "description",
+    "prototype_notice",
+    "questions"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "questionnaire_version": {
+      "type": "string",
+      "pattern": "^v[0-9]+$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "prototype_notice": {
+      "type": "string",
+      "minLength": 1
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/question"
+      }
+    }
+  },
+  "$defs": {
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "question_id",
+        "question_text",
+        "domain",
+        "instrument",
+        "instrument_version",
+        "response_type",
+        "options",
+        "score_mapping",
+        "reverse_scoring",
+        "recall_period",
+        "required",
+        "source_reference",
+        "permission_status",
+        "safety_flag",
+        "implementation_status"
+      ],
+      "properties": {
+        "question_id": {
+          "type": "string",
+          "pattern": "^(STR|ANX|DEP|FAT|SLP|CTX|SAF|PREF)_[0-9]{2}$"
+        },
+        "question_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "type": "string",
+          "enum": [
+            "stress",
+            "anxiety",
+            "depression",
+            "fatigue",
+            "sleep_disturbance",
+            "student_context",
+            "safety_screening",
+            "intervention_preferences"
+          ]
+        },
+        "instrument": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instrument_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "response_type": {
+          "type": "string",
+          "enum": [
+            "single_select",
+            "multi_select",
+            "ordinal",
+            "likert",
+            "yes_no",
+            "placeholder"
+          ]
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "mutually_exclusive_options": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "score_mapping": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "reverse_scoring": {
+          "type": "boolean"
+        },
+        "recall_period": {
+          "type": "string",
+          "minLength": 1
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "source_reference": {
+          "type": "string",
+          "minLength": 1
+        },
+        "permission_status": {
+          "type": "string",
+          "enum": [
+            "pfizer_free_reproduction_no_permission_required",
+            "custom_internal",
+            "unverified_pending_permission",
+            "unverified_requires_license"
+          ]
+        },
+        "safety_flag": {
+          "type": "boolean"
+        },
+        "implementation_status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "disabled_placeholder"
+          ]
+        }
+      }
+    }
+  }
+}
