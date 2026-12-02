@@ -1,0 +1,57 @@
+{
+  "config_version": "1.0.0",
+  "dataset_id": "xinxiang_psychological_temporal_2021",
+  "random_seed": 42,
+  "split_ratios": {
+    "train": 0.70,
+    "val": 0.15,
+    "test": 0.15
+  },
+  "rounding_convention": "Sequential train_test_split: stage 1 train_size=0.70 (int/floor), stage 2 split remainder 0.50/0.50 into val and test.",
+  "item_value_range": [0, 3],
+  "column_mapping": {
+    "gad7": {
+      "question1": "ANX_01",
+      "question2": "ANX_02",
+      "question3": "ANX_03",
+      "question4": "ANX_04",
+      "question5": "ANX_05",
+      "question6": "ANX_06",
+      "question7": "ANX_07"
+    },
+    "phq9": {
+      "question1": "DEP_01",
+      "question2": "DEP_02",
+      "question3": "DEP_03",
+      "question4": "DEP_04",
+      "question5": "DEP_05",
+      "question6": "DEP_06",
+      "question7": "DEP_07",
+      "question8": "DEP_08",
+      "question9": "DEP_09"
+    }
+  },
+  "feature_configurations": {
+    "F1": {
+      "description": "All 16 GAD-7 and PHQ-9 item-level responses.",
+      "features": [
+        "ANX_01", "ANX_02", "ANX_03", "ANX_04", "ANX_05", "ANX_06", "ANX_07",
+        "DEP_01", "DEP_02", "DEP_03", "DEP_04", "DEP_05", "DEP_06", "DEP_07", "DEP_08", "DEP_09"
+      ],
+      "representations": ["F1_raw", "F1_std"]
+    },
+    "F2": {
+      "description": "15 item-level responses excluding DEP_09 for sensitivity analysis.",
+      "features": [
+        "ANX_01", "ANX_02", "ANX_03", "ANX_04", "ANX_05", "ANX_06", "ANX_07",
+        "DEP_01", "DEP_02", "DEP_03", "DEP_04", "DEP_05", "DEP_06", "DEP_07", "DEP_08"
+      ],
+      "representations": ["F2_raw", "F2_std"]
+    },
+    "F3": {
+      "description": "Aggregate-score comparison baseline using normalized GAD-7 and PHQ-9 domain scores (not an independent predictive model).",
+      "features": ["gad7_norm", "phq9_norm"],
+      "representations": ["F3_norm", "F3_std"]
+    }
+  }
+}

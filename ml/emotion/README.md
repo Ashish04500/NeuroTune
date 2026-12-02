@@ -31,5 +31,11 @@ profile = predict_emotional_profile({
 ## Running Tests
 
 ```powershell
-python -m pytest tests/test_questionnaire.py tests/test_emotion.py -v
+python -m pytest tests/test_questionnaire.py tests/test_emotion.py tests/test_preprocessing.py tests/test_clustering.py -v
 ```
+
+## Exploratory Clustering (`train.py`, P3.5)
+
+- `ml/emotion/train.py` runs exploratory `KMeans` and `GaussianMixture` (`diag` and shortlisted `full`) experiments on `ml/data/processed/xinxiang_clustering/`.
+- Clustering is **independent** of `predict_emotional_profile()` and is restricted to exploratory research; cluster assignments and GMM probabilities never override psychometric scoring or `DEP_09` safety flags.
+- Saved model artifacts (`ml/models/clustering_model_v1.joblib`, `ml/models/clustering_model_v1_metadata.json`) are excluded from Git.

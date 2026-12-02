@@ -1,0 +1,231 @@
+{
+  "catalog_version": "1.0.0",
+  "items": [
+    {
+      "recommendation_id": "REC_URGENT_01",
+      "category": "Professional counselling and support",
+      "title": "Immediate Human Support & Emergency Guidance",
+      "description": "Contact local emergency services, visit the nearest urgent care or crisis support center, and reach out to a trusted person who can stay with you right now.",
+      "duration_minutes": 15,
+      "target_domains": ["anxiety", "depressive_symptoms"],
+      "activity_tag": null,
+      "music_tags": [],
+      "context_tags": [],
+      "safety_tier": "urgent_only",
+      "resource_id": "RES_URGENT_GUIDANCE",
+      "relevant_safety_limitations": [
+        "Urgent human-support guidance is not a substitute for professional clinical evaluation.",
+        "No automatic emergency notifications are sent by this system."
+      ]
+    },
+    {
+      "recommendation_id": "REC_PROMPT_FOLLOWUP_01",
+      "category": "Professional counselling and support",
+      "title": "Prompt Human Follow-Up & Immediate-Safety Clarification",
+      "description": "Connect promptly with a qualified mental health professional, campus counsellor, or trusted adult to discuss your PHQ-9 item 9 response and clarify immediate safety.",
+      "duration_minutes": 20,
+      "target_domains": ["depressive_symptoms", "anxiety"],
+      "activity_tag": "Speaking with someone",
+      "music_tags": [],
+      "context_tags": [],
+      "safety_tier": "follow_up",
+      "resource_id": "RES_PROMPT_FOLLOWUP",
+      "relevant_safety_limitations": [
+        "A positive PHQ-9 item 9 response requires prompt human follow-up and safety clarification.",
+        "If you feel unable to stay safe right now, seek urgent in-person or emergency assistance."
+      ]
+    },
+    {
+      "recommendation_id": "REC_ASSESS_COMPLETE_01",
+      "category": "Professional counselling and support",
+      "title": "Complete Assessment & Check In with Human Support",
+      "description": "Complete any unanswered questionnaire items so your profile is clearer, and consider checking in with a trusted person or campus support service if you feel distressed.",
+      "duration_minutes": 10,
+      "target_domains": ["anxiety", "depressive_symptoms"],
+      "activity_tag": "Speaking with someone",
+      "music_tags": [],
+      "context_tags": [],
+      "safety_tier": "undetermined_only",
+      "resource_id": "RES_ASSESSMENT_CHECKIN",
+      "relevant_safety_limitations": [
+        "Incomplete safety information does not establish that you are safe."
+      ]
+    },
+    {
+      "recommendation_id": "REC_COUNSEL_01",
+      "category": "Professional counselling and support",
+      "title": "Professional Counselling & Student Support",
+      "description": "Schedule a conversation with a licensed mental health professional or campus counselling service to discuss emotional well-being and support options.",
+      "duration_minutes": 30,
+      "target_domains": ["anxiety", "depressive_symptoms"],
+      "activity_tag": "Speaking with someone",
+      "music_tags": [],
+      "context_tags": ["Considerably", "Extremely", "Not supported at all", "Slightly supported"],
+      "safety_tier": "professional_support",
+      "resource_id": "RES_COUNSELLING_GENERAL",
+      "relevant_safety_limitations": [
+        "Routine counselling appointments are not a substitute for urgent emergency assistance."
+      ]
+    },
+    {
+      "recommendation_id": "REC_SOCIAL_01",
+      "category": "Speaking with a trusted person",
+      "title": "Reach Out to a Trusted Person",
+      "description": "Have a brief, low-pressure conversation with a friend, family member, mentor, or peer you trust.",
+      "duration_minutes": 15,
+      "target_domains": ["depressive_symptoms", "anxiety"],
+      "activity_tag": "Speaking with someone",
+      "music_tags": [],
+      "context_tags": ["Not supported at all", "Slightly supported", "Sad", "Overwhelmed", "Social isolation"],
+      "safety_tier": "routine",
+      "resource_id": "RES_TRUSTED_PERSON",
+      "relevant_safety_limitations": [
+        "Optional peer/social support does not replace professional care when needed."
+      ]
+    },
+    {
+      "recommendation_id": "REC_MUSIC_01",
+      "category": "Music listening",
+      "title": "Calming Instrumental or Lo-Fi Music Session",
+      "description": "Listen to a quiet instrumental, lo-fi, ambient, or classical playlist in a comfortable setting as an optional relaxation break.",
+      "duration_minutes": 15,
+      "target_domains": ["anxiety", "depressive_symptoms"],
+      "activity_tag": "Music",
+      "music_tags": ["Instrumental", "Lo-fi", "Ambient", "Western classical", "Indian classical"],
+      "context_tags": ["Anxious", "Frustrated", "Overwhelmed", "Calm"],
+      "safety_tier": "routine",
+      "resource_id": "RES_MUSIC_CALM",
+      "relevant_safety_limitations": [
+        "Optional wellbeing activity; not a treatment or cure for anxiety or depression."
+      ]
+    },
+    {
+      "recommendation_id": "REC_MUSIC_02",
+      "category": "Music listening",
+      "title": "Nature Sounds or Uplifting Music Break",
+      "description": "Spend a few minutes listening to nature soundscapes, devotional music, or preferred tracks to unwind.",
+      "duration_minutes": 10,
+      "target_domains": ["anxiety", "depressive_symptoms"],
+      "activity_tag": "Music",
+      "music_tags": ["Nature sounds", "Devotional", "Pop", "Indian classical"],
+      "context_tags": ["Sad", "Neutral", "Exhausted"],
+      "safety_tier": "routine",
+      "resource_id": "RES_MUSIC_NATURE",
+      "relevant_safety_limitations": [
+        "Optional wellbeing activity; not a treatment or cure for anxiety or depression."
+      ]
+    },
+    {
+      "recommendation_id": "REC_BREATH_01",
+      "category": "Guided breathing",
+      "title": "Paced Guided Breathing Exercise",
+      "description": "Practice slow, paced breathing (for example, 4-second inhale and 6-second exhale) to help settle physical tension.",
+      "duration_minutes": 5,
+      "target_domains": ["anxiety"],
+      "activity_tag": "Breathing exercises",
+      "music_tags": [],
+      "context_tags": ["Anxious", "Overwhelmed", "Frustrated"],
+      "safety_tier": "routine",
+      "resource_id": "RES_BREATHING_PACED",
+      "relevant_safety_limitations": [
+        "Optional grounding exercise; stop if you feel dizzy or uncomfortable."
+      ]
+    },
+    {
+      "recommendation_id": "REC_MED_01",
+      "category": "Meditation",
+      "title": "Short Mindfulness Meditation",
+      "description": "Try a brief, guided mindfulness or body-scan session focusing on present-moment awareness without judgment.",
+      "duration_minutes": 10,
+      "target_domains": ["anxiety", "depressive_symptoms"],
+      "activity_tag": "Meditation",
+      "music_tags": [],
+      "context_tags": ["Anxious", "Overwhelmed", "Calm", "Neutral"],
+      "safety_tier": "routine",
+      "resource_id": "RES_MEDITATION_SHORT",
+      "relevant_safety_limitations": [
+        "Optional mindfulness activity; not a clinical intervention."
+      ]
+    },
+    {
+      "recommendation_id": "REC_YOGA_01",
+      "category": "Gentle yoga or stretching",
+      "title": "Gentle Yoga or Desk Stretching",
+      "description": "Follow a gentle, low-intensity stretching or yoga routine to release shoulder and neck tension.",
+      "duration_minutes": 15,
+      "target_domains": ["anxiety"],
+      "activity_tag": "Yoga",
+      "music_tags": [],
+      "context_tags": ["Exhausted", "Anxious", "Academic workload"],
+      "safety_tier": "routine",
+      "resource_id": "RES_YOGA_GENTLE",
+      "relevant_safety_limitations": [
+        "Optional physical activity; move only within comfortable physical limits."
+      ]
+    },
+    {
+      "recommendation_id": "REC_WALK_01",
+      "category": "Walking",
+      "title": "Short Mindful Walk",
+      "description": "Take a gentle walk outdoors or in a quiet corridor to step away from screens and reset.",
+      "duration_minutes": 20,
+      "target_domains": ["depressive_symptoms", "anxiety"],
+      "activity_tag": "Walking",
+      "music_tags": [],
+      "context_tags": ["Sad", "Exhausted", "Frustrated", "Academic workload"],
+      "safety_tier": "routine",
+      "resource_id": "RES_WALKING_MINDFUL",
+      "relevant_safety_limitations": [
+        "Optional activity; choose a safe, familiar route."
+      ]
+    },
+    {
+      "recommendation_id": "REC_READ_01",
+      "category": "Reading",
+      "title": "Light Non-Academic Reading Break",
+      "description": "Spend a few minutes reading light fiction, poetry, or an enjoyable topic unrelated to coursework.",
+      "duration_minutes": 15,
+      "target_domains": ["anxiety", "depressive_symptoms"],
+      "activity_tag": "Reading",
+      "music_tags": [],
+      "context_tags": ["Neutral", "Calm", "Academic workload"],
+      "safety_tier": "routine",
+      "resource_id": "RES_READING_LIGHT",
+      "relevant_safety_limitations": [
+        "Optional leisure activity; not a clinical intervention."
+      ]
+    },
+    {
+      "recommendation_id": "REC_JOURNAL_01",
+      "category": "Journaling",
+      "title": "Structured Thought & Stress Journaling",
+      "description": "Write down current stressors or feelings briefly to organize thoughts and identify one small next step.",
+      "duration_minutes": 10,
+      "target_domains": ["depressive_symptoms", "anxiety"],
+      "activity_tag": "Journaling",
+      "music_tags": [],
+      "context_tags": ["Overwhelmed", "Frustrated", "Career uncertainty", "Personal relationships"],
+      "safety_tier": "routine",
+      "resource_id": "RES_JOURNALING_STRUCTURED",
+      "relevant_safety_limitations": [
+        "Optional self-reflection activity; if writing increases distress, pause and seek human support."
+      ]
+    },
+    {
+      "recommendation_id": "REC_ACADEMIC_01",
+      "category": "Academic workload management",
+      "title": "Small-Step Academic Task Planning",
+      "description": "Break one upcoming assignment or study task into a single 15-minute step to reduce academic overwhelm.",
+      "duration_minutes": 15,
+      "target_domains": ["anxiety", "depressive_symptoms"],
+      "activity_tag": null,
+      "music_tags": [],
+      "context_tags": ["Academic workload", "Career uncertainty", "Moderately", "Considerably", "Extremely"],
+      "safety_tier": "routine",
+      "resource_id": "RES_ACADEMIC_PLANNING",
+      "relevant_safety_limitations": [
+        "Optional study-support strategy; consider speaking with an academic advisor if workload feels unmanageable."
+      ]
+    }
+  ]
+}
