@@ -1,4 +1,3 @@
-
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -9,11 +8,24 @@ from backend.database.db import get_db, init_db
 from backend.schemas import (
     EmotionalAssessmentCreate,
     EmotionalAssessmentResponse,
+    MusicSessionCreate,
+    MusicSessionResponse,
+    FeedbackCreate,
+    FeedbackResponse,
 )
 from backend.services.emotion_service import (
     create_emotional_assessment,
     get_assessment_by_id,
     get_user_assessments,
+)
+from backend.services.music_session_service import (
+    create_music_session,
+    get_music_session_by_id,
+    end_music_session,
+)
+from backend.services.feedback_service import (
+    create_feedback,
+    get_feedback_by_session,
 )
 
 
@@ -30,6 +42,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+
+# -------------------------
+# Root and Health
+# -------------------------
 
 @app.get("/")
 def root():
@@ -53,6 +69,10 @@ def health_check(db: Session = Depends(get_db)):
             detail="Database connection failed.",
         ) from exc
 
+
+# -------------------------
+# Emotional Assessment APIs
+# -------------------------
 
 @app.post(
     "/api/assessments",
@@ -112,3 +132,135 @@ def read_user_assessments(
         )
 
     return get_user_assessments(db, user_id.strip())
+
+
+# -------------------------
+# Music Session APIs
+# -------------------------
+
+@app.post(
+    "/api/sessions",
+    response_model=MusicSessionResponse,
+    status_code=201,
+)
+def create_session(
+    payload: MusicSessionCreate,
+    db: Session = Depends(get_db),
+):
+    try:
+        return create_music_session(
+            db=db,
+            assessment_id=payload.assessment_id,
+            track_name=payload.track_name,
+            artist_name=payload.artist_name,
+            duration_seconds=payload.duration_seconds,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
+
+@app.get(
+    "/api/sessions/{session_id}",
+    response_model=MusicSessionResponse,
+)
+def read_session(
+    session_id: int,
+    db: Session = Depends(get_db),
+):
+    session = get_music_session_by_id(db, session_id)
+
+    if session is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Music session not found.",
+        )
+
+    return session
+
+
+@app.patch(
+    "/api/sessions/{session_id}/end",
+    response_model=MusicSessionResponse,
+)
+def finish_session(
+    session_id: int,
+    db: Session = Depends(get_db),
+):
+    try:
+        return end_music_session(db, session_id)
+    except ValueError as exc:
+        status_code = (
+            404
+            if str(exc) == "Music session does not exist."
+            else 400
+        )
+
+        raise HTTPException(
+            status_code=status_code,
+            detail=str(exc),
+        ) from exc
+
+
+# -------------------------
+# Feedback APIs
+# -------------------------
+
+@app.post(
+    "/api/feedback",
+    response_model=FeedbackResponse,
+    status_code=201,
+)
+def submit_feedback(
+    payload: FeedbackCreate,
+    db: Session = Depends(get_db),
+):
+    try:
+        return create_feedback(
+            db=db,
+            session_id=payload.session_id,
+            rating=payload.rating,
+            mood_after=payload.mood_after,
+            comments=payload.comments,
+        )
+    except ValueError as exc:
+        message = str(exc)
+
+        status_code = (
+            404
+            if message == "Music session does not exist."
+            else 400
+        )
+
+        raise HTTPException(
+            status_code=status_code,
+            detail=message,
+        ) from exc
+
+
+@app.get(
+    "/api/sessions/{session_id}/feedback",
+    response_model=FeedbackResponse,
+)
+def read_session_feedback(
+    session_id: int,
+    db: Session = Depends(get_db),
+):
+    # Verify the session exists before looking for its feedback.
+    if get_music_session_by_id(db, session_id) is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Music session not found.",
+        )
+
+    feedback = get_feedback_by_session(db, session_id)
+
+    if feedback is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Feedback not found for this session.",
+        )
+
+    return feedback
