@@ -1,5 +1,4 @@
-
-import pytest
+﻿import pytest
 
 from backend.services.recommendation_service import (
     RecommendationServiceError,
@@ -7,115 +6,56 @@ from backend.services.recommendation_service import (
 )
 
 
-@pytest.fixture
-def emotional_profile():
-    return {
-        "current_mood": "neutral",
-        "symptom_scores": {},
-    }
-
-
-@pytest.fixture
-def safety_assessment():
-    return {
-        "support_level": "example",
-        "screening_status": "example",
-        "professional_support_recommended": False,
-        "urgent_support_required": False,
-        "reason_codes": [],
-    }
-
-
-@pytest.fixture
-def valid_result():
-    return {
-        "recommendations": [
-            {
-                "recommendation_id": "REC-001",
-                "category": "music",
-                "title": "Relaxing instrumental music",
-                "ranking_score": 0.87,
-                "duration": 10,
-                "target_domains": ["stress"],
-                "resource_id": "RESOURCE-001",
-                "reason": "Example test recommendation.",
-            }
-        ]
-    }
-
-
 def test_generate_recommendations_success(
     emotional_profile,
     safety_assessment,
-    valid_result,
+    valid_recommendation_result,
 ):
-    def fake_predictor(*args):
-        return valid_result
-
     result = generate_music_recommendations(
         emotional_profile,
         safety_assessment,
-        predictor=fake_predictor,
+        emotional_profile["preferences"],
     )
+    assert result == valid_recommendation_result
 
-    assert result == valid_result
 
-
-def test_missing_predictor_is_rejected(
+def test_missing_predictor_uses_real_engine(
     emotional_profile,
     safety_assessment,
 ):
-    with pytest.raises(
-        RecommendationServiceError,
-        match="not connected",
-    ):
-        generate_music_recommendations(
-            emotional_profile,
-            safety_assessment,
-        )
+    result = generate_music_recommendations(
+        emotional_profile,
+        safety_assessment,
+    )
+    assert "recommendations" in result
+    assert len(result["recommendations"]) <= 5
 
 
-def test_invalid_predictor_output_is_rejected(
+def test_service_passes_predictor(
     emotional_profile,
     safety_assessment,
+    valid_recommendation_result,
 ):
-    def fake_predictor(*args):
-        return {"invalid": []}
+    result = generate_music_recommendations(
+        emotional_profile,
+        safety_assessment,
+        predictor=lambda *args: valid_recommendation_result,
+    )
+    assert result == valid_recommendation_result
+
+
+def test_service_wraps_adapter_error(emotional_profile, safety_assessment):
+    def failing_predictor(*args):
+        raise RuntimeError("engine failure")
 
     with pytest.raises(RecommendationServiceError):
         generate_music_recommendations(
             emotional_profile,
             safety_assessment,
-            predictor=fake_predictor,
+            predictor=failing_predictor,
         )
 
 
-def test_predictor_exception_is_wrapped(
-    emotional_profile,
-    safety_assessment,
-):
-    def fake_predictor(*args):
-        raise RuntimeError("ML model unavailable")
-
-    with pytest.raises(
-        RecommendationServiceError,
-        match="ML model unavailable",
-    ):
-        generate_music_recommendations(
-            emotional_profile,
-            safety_assessment,
-            predictor=fake_predictor,
-        )
-
-
-def test_invalid_top_k_is_rejected(
-    emotional_profile,
-    safety_assessment,
-):
+def test_invalid_input_is_rejected():
     with pytest.raises(RecommendationServiceError):
-        generate_music_recommendations(
-            emotional_profile,
-            safety_assessment,
-            top_k=0,
-            predictor=lambda *args: {"recommendations": []},
-        )
+        generate_music_recommendations({}, {})

@@ -70,3 +70,22 @@ class FeedbackResponse(BaseModel):
     mood_after: str | None
     comments: str | None
     created_at: datetime
+
+
+# -------------------------
+# Complete Assessment Workflow
+# -------------------------
+
+class CompleteAssessmentRequest(BaseModel):
+    user_id: str = Field(min_length=1, max_length=100)
+    assessment_data: dict
+    safety_responses: dict | None = None
+    preferences: dict | None = None
+    top_k: int = Field(default=5, ge=1, le=14)
+
+
+class CompleteAssessmentResponse(BaseModel):
+    user_id: str
+    emotional_profile: dict
+    safety_assessment: dict
+    recommendation_result: dict

@@ -1,6 +1,9 @@
-
-import math
+﻿import math
 from typing import Any, Callable
+
+from ml.recommendation import (
+    generate_recommendations as run_recommendation_engine,
+)
 
 
 class RecommendationAdapterError(Exception):
@@ -9,13 +12,17 @@ class RecommendationAdapterError(Exception):
 
 REQUIRED_RECOMMENDATION_FIELDS = {
     "recommendation_id",
+    "rank",
     "category",
     "title",
+    "description",
     "ranking_score",
-    "duration",
+    "score_breakdown",
+    "duration_minutes",
     "target_domains",
-    "resource_id",
     "reason",
+    "resource_id",
+    "relevant_safety_limitations",
 }
 
 
@@ -24,36 +31,40 @@ def _is_non_empty_string(value: Any) -> bool:
 
 
 def validate_recommendation(recommendation: Any) -> None:
-    """Validate one recommendation returned by the ML component."""
-
     if not isinstance(recommendation, dict):
         raise RecommendationAdapterError(
             "Each recommendation must be a dictionary."
         )
 
-    missing_fields = REQUIRED_RECOMMENDATION_FIELDS - recommendation.keys()
-
-    if missing_fields:
+    missing = REQUIRED_RECOMMENDATION_FIELDS - recommendation.keys()
+    if missing:
         raise RecommendationAdapterError(
-            f"Recommendation is missing fields: {sorted(missing_fields)}"
+            f"Recommendation is missing fields: {sorted(missing)}"
         )
 
-    string_fields = (
+    for field in (
         "recommendation_id",
         "category",
         "title",
-        "resource_id",
+        "description",
         "reason",
-    )
-
-    for field in string_fields:
+    ):
         if not _is_non_empty_string(recommendation[field]):
             raise RecommendationAdapterError(
                 f"'{field}' must be a non-empty string."
             )
 
-    score = recommendation["ranking_score"]
+    resource_id = recommendation["resource_id"]
+    if resource_id is not None and not _is_non_empty_string(resource_id):
+        raise RecommendationAdapterError(
+            "'resource_id' must be a non-empty string or None."
+        )
 
+    rank = recommendation["rank"]
+    if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
+        raise RecommendationAdapterError("'rank' must be a positive integer.")
+
+    score = recommendation["ranking_score"]
     if (
         isinstance(score, bool)
         or not isinstance(score, (int, float))
@@ -63,51 +74,101 @@ def validate_recommendation(recommendation: Any) -> None:
             "'ranking_score' must be a finite number."
         )
 
-    duration = recommendation["duration"]
-
-    if isinstance(duration, bool):
+    duration = recommendation["duration_minutes"]
+    if (
+        isinstance(duration, bool)
+        or not isinstance(duration, (int, float))
+        or not math.isfinite(duration)
+        or duration <= 0
+    ):
         raise RecommendationAdapterError(
-            "'duration' must be a positive number or non-empty string."
+            "'duration_minutes' must be a positive number."
         )
 
-    if isinstance(duration, (int, float)):
-        if not math.isfinite(duration) or duration <= 0:
-            raise RecommendationAdapterError(
-                "'duration' must be a positive number."
-            )
-    elif not _is_non_empty_string(duration):
+    if not isinstance(recommendation["score_breakdown"], dict):
         raise RecommendationAdapterError(
-            "'duration' must be a positive number or non-empty string."
+            "'score_breakdown' must be a dictionary."
         )
 
-    target_domains = recommendation["target_domains"]
-
-    if not isinstance(target_domains, list) or not target_domains:
+    domains = recommendation["target_domains"]
+    if not isinstance(domains, list) or any(
+        not _is_non_empty_string(domain) for domain in domains
+    ):
         raise RecommendationAdapterError(
-            "'target_domains' must be a non-empty list."
+            "'target_domains' must be a list of non-empty strings."
         )
 
-    if not all(_is_non_empty_string(domain) for domain in target_domains):
+    limitations = recommendation["relevant_safety_limitations"]
+    if not isinstance(limitations, list) or any(
+        not isinstance(item, str) or not item.strip()
+        for item in limitations
+    ):
         raise RecommendationAdapterError(
-            "Every target domain must be a non-empty string."
+            "'relevant_safety_limitations' must be a list of strings."
         )
 
 
 def validate_recommendation_result(result: Any, top_k: int) -> None:
-    """Validate the complete result returned by the ML component."""
-
     if not isinstance(result, dict):
         raise RecommendationAdapterError(
             "Recommendation result must be a dictionary."
         )
 
-    if "recommendations" not in result:
+    required_fields = {
+        "status",
+        "recommendation_engine_version",
+        "support_level",
+        "routine_activities_suspended",
+        "default_duration_used",
+        "mandatory_safety_guidance",
+        "recommendations",
+        "limitations",
+    }
+
+    missing = required_fields - result.keys()
+    if missing:
         raise RecommendationAdapterError(
-            "Recommendation result must contain 'recommendations'."
+            f"Recommendation result is missing fields: {sorted(missing)}"
+        )
+
+    for field in (
+        "status",
+        "recommendation_engine_version",
+        "support_level",
+    ):
+        if not _is_non_empty_string(result[field]):
+            raise RecommendationAdapterError(
+                f"'{field}' must be a non-empty string."
+            )
+
+    if not isinstance(result["routine_activities_suspended"], bool):
+        raise RecommendationAdapterError(
+            "'routine_activities_suspended' must be a boolean."
+        )
+
+    if not isinstance(result["default_duration_used"], bool):
+        raise RecommendationAdapterError(
+            "'default_duration_used' must be a boolean."
+        )
+
+    mandatory_guidance = result["mandatory_safety_guidance"]
+    if not isinstance(mandatory_guidance, list):
+        raise RecommendationAdapterError(
+            "'mandatory_safety_guidance' must be a list."
+        )
+
+    for guidance_item in mandatory_guidance:
+        validate_recommendation(guidance_item)
+
+    limitations = result["limitations"]
+    if not isinstance(limitations, list) or any(
+        not _is_non_empty_string(item) for item in limitations
+    ):
+        raise RecommendationAdapterError(
+            "'limitations' must be a list of non-empty strings."
         )
 
     recommendations = result["recommendations"]
-
     if not isinstance(recommendations, list):
         raise RecommendationAdapterError(
             "'recommendations' must be a list."
@@ -129,13 +190,6 @@ def generate_recommendations(
     top_k: int = 5,
     predictor: Callable | None = None,
 ) -> dict:
-    """
-    Pass inputs to the ML recommendation function and validate its result.
-
-    The actual ML predictor must be supplied through the predictor argument.
-    This adapter does not create mock recommendations or apply clinical policy.
-    """
-
     if not isinstance(emotional_profile, dict) or not emotional_profile:
         raise RecommendationAdapterError(
             "emotional_profile must be a non-empty dictionary."
@@ -151,28 +205,29 @@ def generate_recommendations(
             "preferences must be a dictionary or None."
         )
 
-    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k <= 0:
+    if (
+        isinstance(top_k, bool)
+        or not isinstance(top_k, int)
+        or not 1 <= top_k <= 14
+    ):
         raise RecommendationAdapterError(
-            "top_k must be a positive integer."
-        )
-
-    if predictor is None:
-        raise RecommendationAdapterError(
-            "Recommendation ML function is not connected yet."
+            "top_k must be an integer between 1 and 14."
         )
 
     try:
-        result = predictor(
+        engine = predictor or run_recommendation_engine
+        result = engine(
             emotional_profile,
             safety_assessment,
             preferences,
             top_k,
         )
+        validate_recommendation_result(result, top_k)
+        return result
+
+    except RecommendationAdapterError:
+        raise
     except Exception as exc:
         raise RecommendationAdapterError(
             f"Recommendation prediction failed: {exc}"
         ) from exc
-
-    validate_recommendation_result(result, top_k)
-
-    return result

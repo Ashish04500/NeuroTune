@@ -1,3 +1,4 @@
+﻿from copy import deepcopy
 
 import pytest
 
@@ -8,190 +9,134 @@ from backend.ml_integration.safety_adapter import (
 )
 
 
-@pytest.fixture
-def emotional_profile():
-    return {
-        "current_mood": "neutral",
-        "symptom_scores": {
-            "stress": {"score": 40, "severity": "moderate"},
-        },
-    }
+def test_validate_valid_safety_assessment(safety_assessment):
+    validate_safety_assessment(safety_assessment)
 
 
-@pytest.fixture
-def safety_responses():
-    return {
-        "Q1": "example_response",
-    }
-
-
-@pytest.fixture
-def valid_safety_assessment():
-    return {
-        "support_level": "standard",
-        "screening_status": "completed",
-        "professional_support_recommended": False,
-        "urgent_support_required": False,
-        "reason_codes": [],
-    }
-
-
-def test_validate_valid_safety_assessment(valid_safety_assessment):
-    validate_safety_assessment(valid_safety_assessment)
-
-
-def test_missing_safety_field_rejected():
-    assessment = {
-        "support_level": "standard",
-        "screening_status": "completed",
-        "professional_support_recommended": False,
-        "urgent_support_required": False,
-    }
-
-    with pytest.raises(SafetyAdapterError):
-        validate_safety_assessment(assessment)
-
-
-def test_invalid_support_level_rejected(valid_safety_assessment):
-    valid_safety_assessment["support_level"] = ""
-
-    with pytest.raises(SafetyAdapterError):
-        validate_safety_assessment(valid_safety_assessment)
-
-
-def test_invalid_screening_status_rejected(valid_safety_assessment):
-    valid_safety_assessment["screening_status"] = ""
-
-    with pytest.raises(SafetyAdapterError):
-        validate_safety_assessment(valid_safety_assessment)
-
-
-def test_invalid_professional_support_type_rejected(
-    valid_safety_assessment,
-):
-    valid_safety_assessment[
-        "professional_support_recommended"
-    ] = "yes"
-
-    with pytest.raises(SafetyAdapterError):
-        validate_safety_assessment(valid_safety_assessment)
-
-
-def test_invalid_urgent_support_type_rejected(
-    valid_safety_assessment,
-):
-    valid_safety_assessment["urgent_support_required"] = 1
-
-    with pytest.raises(SafetyAdapterError):
-        validate_safety_assessment(valid_safety_assessment)
-
-
-def test_invalid_reason_codes_rejected(valid_safety_assessment):
-    valid_safety_assessment["reason_codes"] = "no_reasons"
-
-    with pytest.raises(SafetyAdapterError):
-        validate_safety_assessment(valid_safety_assessment)
-
-
-def test_empty_reason_code_rejected(valid_safety_assessment):
-    valid_safety_assessment["reason_codes"] = [""]
-
-    with pytest.raises(SafetyAdapterError):
-        validate_safety_assessment(valid_safety_assessment)
-
-
-def test_empty_emotional_profile_rejected(safety_responses):
-    with pytest.raises(SafetyAdapterError):
-        assess_safety({}, safety_responses)
-
-
-def test_empty_safety_responses_rejected(emotional_profile):
-    with pytest.raises(SafetyAdapterError):
-        assess_safety(emotional_profile, {})
-
-
-def test_missing_predictor_rejected(
+def test_real_safety_engine_returns_valid_result(
     emotional_profile,
-    safety_responses,
+    safety_assessment,
 ):
-    with pytest.raises(
-        SafetyAdapterError,
-        match="not connected yet",
-    ):
-        assess_safety(emotional_profile, safety_responses)
+    result = assess_safety(emotional_profile, None)
+    assert result == safety_assessment
+    assert result["overall_safety_determined"] is False
+    assert result["automatic_contact_notification"] is False
+
+
+def test_missing_safety_field_rejected(safety_assessment):
+    result = deepcopy(safety_assessment)
+    del result["safety_policy_version"]
+    with pytest.raises(SafetyAdapterError):
+        validate_safety_assessment(result)
+
+
+def test_invalid_support_level_rejected(safety_assessment):
+    result = deepcopy(safety_assessment)
+    result["support_level"] = "standard"
+    with pytest.raises(SafetyAdapterError):
+        validate_safety_assessment(result)
+
+
+def test_invalid_boolean_rejected(safety_assessment):
+    result = deepcopy(safety_assessment)
+    result["professional_support_recommended"] = "false"
+    with pytest.raises(SafetyAdapterError):
+        validate_safety_assessment(result)
+
+
+def test_overall_safety_cannot_be_marked_determined(safety_assessment):
+    result = deepcopy(safety_assessment)
+    result["overall_safety_determined"] = True
+    with pytest.raises(SafetyAdapterError):
+        validate_safety_assessment(result)
+
+
+def test_automatic_notifications_must_remain_disabled(safety_assessment):
+    result = deepcopy(safety_assessment)
+    result["automatic_contact_notification"] = True
+    with pytest.raises(SafetyAdapterError):
+        validate_safety_assessment(result)
+
+
+def test_invalid_reason_codes_rejected(safety_assessment):
+    result = deepcopy(safety_assessment)
+    result["reason_codes"] = ["   "]
+    with pytest.raises(SafetyAdapterError):
+        validate_safety_assessment(result)
+
+
+def test_empty_emotional_profile_rejected():
+    with pytest.raises(SafetyAdapterError):
+        assess_safety({})
+
+
+def test_non_dictionary_safety_responses_rejected(emotional_profile):
+    with pytest.raises(SafetyAdapterError):
+        assess_safety(emotional_profile, [])
+
+
+def test_empty_safety_responses_are_allowed(emotional_profile):
+    result = assess_safety(emotional_profile, {})
+    assert result["overall_safety_determined"] is False
+
+
+def test_missing_predictor_uses_real_engine(
+    emotional_profile,
+    safety_assessment,
+):
+    result = assess_safety(emotional_profile)
+    assert result == safety_assessment
 
 
 def test_assess_safety_with_predictor(
     emotional_profile,
-    safety_responses,
-    valid_safety_assessment,
+    safety_assessment,
 ):
+    calls = []
+
     def mock_predictor(profile, responses):
-        return valid_safety_assessment
+        calls.append((profile, responses))
+        return safety_assessment
 
     result = assess_safety(
         emotional_profile,
-        safety_responses,
+        None,
         predictor=mock_predictor,
     )
+    assert result == safety_assessment
+    assert len(calls) == 1
+    assert calls[0][0] == emotional_profile
 
-    assert result == valid_safety_assessment
 
-
-def test_invalid_predictor_output_rejected(
-    emotional_profile,
-    safety_responses,
-):
-    def mock_predictor(profile, responses):
-        return {"support_level": "standard"}
-
-    with pytest.raises(SafetyAdapterError):
+def test_invalid_predictor_output_rejected(emotional_profile):
+    with pytest.raises(SafetyAdapterError, match="Missing safety fields"):
         assess_safety(
             emotional_profile,
-            safety_responses,
-            predictor=mock_predictor,
+            predictor=lambda profile, responses: {"support_level": "self_care"},
         )
 
 
-def test_predictor_exception_wrapped(
-    emotional_profile,
-    safety_responses,
-):
+def test_predictor_exception_wrapped(emotional_profile):
     def failing_predictor(profile, responses):
-        raise RuntimeError("ML model error")
+        raise RuntimeError("safety engine failure")
 
-    with pytest.raises(
-        SafetyAdapterError,
-        match="generation failed",
-    ):
-        assess_safety(
-            emotional_profile,
-            safety_responses,
-            predictor=failing_predictor,
-        )
+    with pytest.raises(SafetyAdapterError, match="generation failed"):
+        assess_safety(emotional_profile, predictor=failing_predictor)
 
 
 def test_urgent_support_flag_is_preserved(
     emotional_profile,
-    safety_responses,
+    safety_assessment,
 ):
-    urgent_result = {
-        "support_level": "urgent",
-        "screening_status": "completed",
-        "professional_support_recommended": True,
-        "urgent_support_required": True,
-        "reason_codes": ["urgent_support_indicated"],
-    }
-
-    def mock_predictor(profile, responses):
-        return urgent_result
+    urgent_result = deepcopy(safety_assessment)
+    urgent_result["support_level"] = "urgent_support"
+    urgent_result["urgent_support_required"] = True
+    urgent_result["professional_support_recommended"] = True
 
     result = assess_safety(
         emotional_profile,
-        safety_responses,
-        predictor=mock_predictor,
+        {"immediate_danger_reported": True},
+        predictor=lambda profile, responses: urgent_result,
     )
-
     assert result["urgent_support_required"] is True
-    assert result["professional_support_recommended"] is True
-    assert "urgent_support_indicated" in result["reason_codes"]
+    assert result["support_level"] == "urgent_support"

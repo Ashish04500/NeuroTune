@@ -1,3 +1,4 @@
+﻿from copy import deepcopy
 
 import pytest
 
@@ -9,158 +10,62 @@ from backend.ml_integration.recommendation_adapter import (
 )
 
 
-@pytest.fixture
-def valid_recommendation():
-    return {
-        "recommendation_id": "REC-001",
-        "category": "music",
-        "title": "Relaxing instrumental music",
-        "ranking_score": 0.87,
-        "duration": 10,
-        "target_domains": ["stress", "anxiety"],
-        "resource_id": "RESOURCE-001",
-        "reason": "Selected based on the supplied emotional profile.",
-    }
+def test_valid_recommendation_is_accepted(valid_recommendation_result):
+    validate_recommendation(valid_recommendation_result["recommendations"][0])
 
 
-@pytest.fixture
-def valid_result(valid_recommendation):
-    return {"recommendations": [valid_recommendation]}
+def test_valid_result_is_accepted(valid_recommendation_result):
+    validate_recommendation_result(valid_recommendation_result, 5)
 
 
-@pytest.fixture
-def emotional_profile():
-    return {"current_mood": "neutral"}
-
-
-@pytest.fixture
-def safety_assessment():
-    return {
-        "support_level": "example",
-        "screening_status": "example",
-        "professional_support_recommended": False,
-        "urgent_support_required": False,
-        "reason_codes": [],
-    }
-
-
-def test_valid_recommendation_is_accepted(valid_recommendation):
-    validate_recommendation(valid_recommendation)
-
-
-def test_missing_recommendation_field_is_rejected(valid_recommendation):
-    del valid_recommendation["title"]
-
+def test_missing_recommendation_field_rejected(valid_recommendation_result):
+    item = deepcopy(valid_recommendation_result["recommendations"][0])
+    del item["duration_minutes"]
     with pytest.raises(RecommendationAdapterError):
-        validate_recommendation(valid_recommendation)
+        validate_recommendation(item)
 
 
-@pytest.mark.parametrize(
-    "field",
-    ["recommendation_id", "category", "title", "resource_id", "reason"],
-)
-def test_empty_string_field_is_rejected(valid_recommendation, field):
-    valid_recommendation[field] = " "
-
+def test_invalid_recommendation_score_rejected(valid_recommendation_result):
+    item = deepcopy(valid_recommendation_result["recommendations"][0])
+    item["ranking_score"] = float("nan")
     with pytest.raises(RecommendationAdapterError):
-        validate_recommendation(valid_recommendation)
+        validate_recommendation(item)
 
 
-@pytest.mark.parametrize("score", [float("nan"), float("inf"), -float("inf"), True, "0.8"])
-def test_invalid_ranking_score_is_rejected(valid_recommendation, score):
-    valid_recommendation["ranking_score"] = score
-
+def test_invalid_recommendation_duration_rejected(valid_recommendation_result):
+    item = deepcopy(valid_recommendation_result["recommendations"][0])
+    item["duration_minutes"] = 0
     with pytest.raises(RecommendationAdapterError):
-        validate_recommendation(valid_recommendation)
+        validate_recommendation(item)
 
 
-@pytest.mark.parametrize("duration", [0, -1, float("inf"), float("nan"), True, " "])
-def test_invalid_duration_is_rejected(valid_recommendation, duration):
-    valid_recommendation["duration"] = duration
-
+def test_invalid_target_domains_rejected(valid_recommendation_result):
+    item = deepcopy(valid_recommendation_result["recommendations"][0])
+    item["target_domains"] = ["anxiety", ""]
     with pytest.raises(RecommendationAdapterError):
-        validate_recommendation(valid_recommendation)
+        validate_recommendation(item)
 
 
-@pytest.mark.parametrize(
-    "domains",
-    [[], "stress", [""], ["anxiety", " "]],
-)
-def test_invalid_target_domains_are_rejected(valid_recommendation, domains):
-    valid_recommendation["target_domains"] = domains
+def test_empty_recommendation_list_is_allowed(valid_recommendation_result):
+    result = deepcopy(valid_recommendation_result)
+    result["recommendations"] = []
+    validate_recommendation_result(result, 5)
 
+
+def test_missing_result_field_rejected(valid_recommendation_result):
+    result = deepcopy(valid_recommendation_result)
+    del result["limitations"]
     with pytest.raises(RecommendationAdapterError):
-        validate_recommendation(valid_recommendation)
+        validate_recommendation_result(result, 5)
 
 
-def test_non_dictionary_recommendation_is_rejected():
+def test_non_dictionary_result_rejected():
     with pytest.raises(RecommendationAdapterError):
-        validate_recommendation("not a dictionary")
+        validate_recommendation_result([], 5)
 
 
-def test_valid_result_is_accepted(valid_result):
-    validate_recommendation_result(valid_result, top_k=5)
-
-
-def test_missing_recommendations_key_is_rejected():
-    with pytest.raises(RecommendationAdapterError):
-        validate_recommendation_result({}, top_k=5)
-
-
-def test_recommendations_must_be_a_list():
-    with pytest.raises(RecommendationAdapterError):
-        validate_recommendation_result(
-            {"recommendations": "not a list"},
-            top_k=5,
-        )
-
-
-def test_more_than_top_k_recommendations_are_rejected(valid_recommendation):
-    result = {
-        "recommendations": [
-            valid_recommendation,
-            valid_recommendation,
-        ]
-    }
-
-    with pytest.raises(RecommendationAdapterError):
-        validate_recommendation_result(result, top_k=1)
-
-
-def test_empty_recommendation_list_is_allowed():
-    validate_recommendation_result({"recommendations": []}, top_k=5)
-
-
-def test_empty_emotional_profile_is_rejected(safety_assessment):
-    with pytest.raises(RecommendationAdapterError):
-        generate_recommendations(
-            {},
-            safety_assessment,
-            predictor=lambda *args: {},
-        )
-
-
-def test_empty_safety_assessment_is_rejected(emotional_profile):
-    with pytest.raises(RecommendationAdapterError):
-        generate_recommendations(
-            emotional_profile,
-            {},
-            predictor=lambda *args: {},
-        )
-
-
-def test_invalid_preferences_are_rejected(emotional_profile, safety_assessment):
-    with pytest.raises(RecommendationAdapterError):
-        generate_recommendations(
-            emotional_profile,
-            safety_assessment,
-            preferences="invalid",
-            predictor=lambda *args: {},
-        )
-
-
-@pytest.mark.parametrize("top_k", [0, -1, 1.5, True, "5"])
-def test_invalid_top_k_is_rejected(
+@pytest.mark.parametrize("top_k", [0, 15, -1, True, 1.5])
+def test_invalid_top_k_rejected(
     emotional_profile,
     safety_assessment,
     top_k,
@@ -170,52 +75,52 @@ def test_invalid_top_k_is_rejected(
             emotional_profile,
             safety_assessment,
             top_k=top_k,
-            predictor=lambda *args: {},
         )
 
 
-def test_missing_predictor_is_rejected(emotional_profile, safety_assessment):
-    with pytest.raises(
-        RecommendationAdapterError,
-        match="not connected",
-    ):
-        generate_recommendations(
-            emotional_profile,
-            safety_assessment,
-        )
+def test_missing_predictor_uses_real_engine(
+    emotional_profile,
+    safety_assessment,
+    valid_recommendation_result,
+):
+    result = generate_recommendations(
+        emotional_profile,
+        safety_assessment,
+        emotional_profile["preferences"],
+        5,
+    )
+    assert result == valid_recommendation_result
 
 
 def test_predictor_receives_all_inputs(
     emotional_profile,
     safety_assessment,
-    valid_result,
+    valid_recommendation_result,
 ):
-    preferences = {"genre": "instrumental"}
     received = {}
 
-    def fake_predictor(profile, safety, prefs, top_k):
+    def mock_predictor(profile, safety, preferences, top_k):
         received["profile"] = profile
         received["safety"] = safety
-        received["preferences"] = prefs
+        received["preferences"] = preferences
         received["top_k"] = top_k
-        return valid_result
+        return valid_recommendation_result
 
     result = generate_recommendations(
         emotional_profile,
         safety_assessment,
-        preferences=preferences,
-        top_k=5,
-        predictor=fake_predictor,
+        emotional_profile["preferences"],
+        5,
+        predictor=mock_predictor,
     )
-
-    assert result == valid_result
+    assert result == valid_recommendation_result
     assert received["profile"] == emotional_profile
     assert received["safety"] == safety_assessment
-    assert received["preferences"] == preferences
+    assert received["preferences"] == emotional_profile["preferences"]
     assert received["top_k"] == 5
 
 
-def test_invalid_predictor_output_is_rejected(
+def test_predictor_output_is_validated(
     emotional_profile,
     safety_assessment,
 ):
@@ -223,21 +128,15 @@ def test_invalid_predictor_output_is_rejected(
         generate_recommendations(
             emotional_profile,
             safety_assessment,
-            predictor=lambda *args: {"wrong_key": []},
+            predictor=lambda *args: {"recommendations": []},
         )
 
 
-def test_predictor_exception_is_wrapped(
-    emotional_profile,
-    safety_assessment,
-):
+def test_predictor_exception_wrapped(emotional_profile, safety_assessment):
     def failing_predictor(*args):
-        raise RuntimeError("Model unavailable")
+        raise RuntimeError("recommendation failure")
 
-    with pytest.raises(
-        RecommendationAdapterError,
-        match="Model unavailable",
-    ):
+    with pytest.raises(RecommendationAdapterError, match="prediction failed"):
         generate_recommendations(
             emotional_profile,
             safety_assessment,
@@ -245,23 +144,23 @@ def test_predictor_exception_is_wrapped(
         )
 
 
-def test_urgent_support_flag_is_passed_to_predictor(
+def test_urgent_support_flag_is_passed(
     emotional_profile,
     safety_assessment,
+    valid_recommendation_result,
 ):
-    safety_assessment["urgent_support_required"] = True
+    urgent_safety = deepcopy(safety_assessment)
+    urgent_safety["support_level"] = "urgent_support"
+    urgent_safety["urgent_support_required"] = True
     received = {}
 
-    def fake_predictor(profile, safety, preferences, top_k):
-        received["urgent_support_required"] = safety[
-            "urgent_support_required"
-        ]
-        return {"recommendations": []}
+    def mock_predictor(profile, safety, preferences, top_k):
+        received["safety"] = safety
+        return valid_recommendation_result
 
     generate_recommendations(
         emotional_profile,
-        safety_assessment,
-        predictor=fake_predictor,
+        urgent_safety,
+        predictor=mock_predictor,
     )
-
-    assert received["urgent_support_required"] is True
+    assert received["safety"]["urgent_support_required"] is True

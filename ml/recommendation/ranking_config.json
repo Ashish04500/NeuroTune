@@ -1,0 +1,19 @@
+{
+  "config_version": "1.0.0",
+  "weights": {
+    "safety_alignment": 0.35,
+    "emotional_domain_relevance": 0.25,
+    "context_relevance": 0.15,
+    "user_preferences": 0.15,
+    "duration_compatibility": 0.10
+  },
+  "default_duration_minutes": 15,
+  "duration_option_minutes": {
+    "5": 5,
+    "10": 10,
+    "15": 15,
+    "20": 20,
+    "30+ minutes": 30
+  },
+  "neutral_preference_score": 0.5
+}

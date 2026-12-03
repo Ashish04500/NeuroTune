@@ -1,6 +1,13 @@
+﻿import math
+from typing import Any, Callable
 
-import math
-from typing import Any
+from ml.emotion.predict import (
+    predict_emotional_profile as run_emotion_engine,
+)
+
+
+class EmotionAdapterError(Exception):
+    """Raised when emotional profile generation or validation fails."""
 
 
 REQUIRED_PROFILE_DOMAINS = {
@@ -12,204 +19,146 @@ REQUIRED_PROFILE_DOMAINS = {
 }
 
 
-class EmotionAdapterError(Exception):
-    """Raised when emotional profile generation or validation fails."""
-
-
-def validate_emotional_profile(profile: dict[str, Any]) -> None:
-    """
-    Validate the structure and values of an ML emotional profile.
-    """
-
+def validate_emotional_profile(profile: Any) -> None:
     if not isinstance(profile, dict):
+        raise EmotionAdapterError("Emotional profile must be a dictionary.")
+
+    required_fields = {
+        "status",
+        "questionnaire_version",
+        "profile_version",
+        "assessment_method",
+        "emotional_profile",
+        "context",
+        "preferences",
+        "assessment_completeness",
+        "safety_flags",
+        "limitations",
+    }
+
+    missing = required_fields - profile.keys()
+    if missing:
         raise EmotionAdapterError(
-            "Emotional profile must be a dictionary."
+            f"Missing profile fields: {sorted(missing)}"
         )
 
-    scores = profile.get("symptom_scores")
+    for field in (
+        "status",
+        "questionnaire_version",
+        "profile_version",
+        "assessment_method",
+    ):
+        if not isinstance(profile[field], str) or not profile[field].strip():
+            raise EmotionAdapterError(f"Invalid profile field: {field}")
 
-    if not isinstance(scores, dict):
-        raise EmotionAdapterError(
-            "Missing or invalid symptom_scores."
-        )
+    domains = profile["emotional_profile"]
+    if not isinstance(domains, dict):
+        raise EmotionAdapterError("'emotional_profile' must be a dictionary.")
 
-    missing_domains = REQUIRED_PROFILE_DOMAINS - scores.keys()
-
+    missing_domains = REQUIRED_PROFILE_DOMAINS - domains.keys()
     if missing_domains:
         raise EmotionAdapterError(
             f"Missing emotional domains: {sorted(missing_domains)}"
         )
 
-    for domain, score_data in scores.items():
-
-        if not isinstance(score_data, dict):
-            raise EmotionAdapterError(
-                f"Invalid score structure for {domain}."
-            )
-
-        score = score_data.get("score")
-        severity = score_data.get("severity")
-
-        if (
-            isinstance(score, bool)
-            or not isinstance(score, (int, float))
-            or not math.isfinite(score)
-            or not 0 <= score <= 100
-        ):
-            raise EmotionAdapterError(
-                f"Invalid score for {domain}. Expected 0 to 100."
-            )
-
-        if (
-            not isinstance(severity, str)
-            or not severity.strip()
-        ):
-            raise EmotionAdapterError(
-                f"Invalid severity category for {domain}."
-            )
-
-    current_mood = profile.get("current_mood")
-
-    if (
-        not isinstance(current_mood, str)
-        or not current_mood.strip()
-    ):
-        raise EmotionAdapterError(
-            "Missing or invalid current_mood."
-        )
-
-    for field in (
-        "questionnaire_version",
-        "model_version",
-        "assessment_method",
-    ):
-        value = profile.get(field)
-
-        if not isinstance(value, str) or not value.strip():
-            raise EmotionAdapterError(
-                f"Missing or invalid {field}."
-            )
-
-
-def _mock_predict_emotional_profile(
-    assessment_data: dict[str, Any],
-) -> dict[str, Any]:
-    """
-    Temporary mock ML response.
-
-    Replace this function with the actual ML teammate's
-    predict_emotional_profile() function during integration.
-    """
-
-    return {
-        "symptom_scores": {
-            "stress": {
-                "score": 40,
-                "severity": "moderate",
-            },
-            "anxiety": {
-                "score": 30,
-                "severity": "mild",
-            },
-            "depressive_symptoms": {
-                "score": 20,
-                "severity": "mild",
-            },
-            "fatigue": {
-                "score": 50,
-                "severity": "moderate",
-            },
-            "sleep_disturbance": {
-                "score": 35,
-                "severity": "mild",
-            },
-        },
-        "current_mood": "neutral",
-        "questionnaire_version": assessment_data["questionnaire_version"],
-        "model_version": "mock-v1",
-        "assessment_method": "mock",
+    required_domain_fields = {
+        "instrument",
+        "assessment_status",
+        "raw_score",
+        "maximum_score",
+        "normalized_score",
+        "severity_band",
     }
+
+    for domain_name, domain in domains.items():
+        if not isinstance(domain, dict):
+            raise EmotionAdapterError(
+                f"Invalid domain structure: {domain_name}"
+            )
+
+        missing_domain_fields = required_domain_fields - domain.keys()
+        if missing_domain_fields:
+            raise EmotionAdapterError(
+                f"Domain {domain_name} is missing fields: "
+                f"{sorted(missing_domain_fields)}"
+            )
+
+        if not isinstance(domain["instrument"], str):
+            raise EmotionAdapterError(
+                f"Invalid instrument for domain {domain_name}."
+            )
+
+        if not isinstance(domain["assessment_status"], str):
+            raise EmotionAdapterError(
+                f"Invalid assessment status for domain {domain_name}."
+            )
+
+        for score_field in (
+            "raw_score",
+            "maximum_score",
+            "normalized_score",
+        ):
+            value = domain[score_field]
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+            ):
+                raise EmotionAdapterError(
+                    f"Invalid {score_field} for domain {domain_name}."
+                )
+
+        if domain["normalized_score"] is not None:
+            if not 0 <= domain["normalized_score"] <= 100:
+                raise EmotionAdapterError(
+                    f"Normalized score out of range for {domain_name}."
+                )
+
+    for field in ("context", "preferences", "assessment_completeness"):
+        if not isinstance(profile[field], dict):
+            raise EmotionAdapterError(f"'{field}' must be a dictionary.")
+
+    if not isinstance(profile["limitations"], list) or not all(
+        isinstance(item, str) and item.strip()
+        for item in profile["limitations"]
+    ):
+        raise EmotionAdapterError("'limitations' must be a list of strings.")
 
 
 def predict_emotional_profile(
     assessment_data: dict[str, Any],
+    predictor: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """
-    Generate and validate an emotional profile.
-
-    Currently uses a mock ML implementation.
-    The actual ML function will be connected later.
-    """
-
-    if not isinstance(assessment_data, dict):
+    if not isinstance(assessment_data, dict) or not assessment_data:
         raise EmotionAdapterError(
-            "Assessment data must be a dictionary."
+            "Assessment data must be a non-empty dictionary."
         )
 
-    if not assessment_data:
-        raise EmotionAdapterError(
-            "Assessment data cannot be empty."
-        )
-
-    questionnaire_version = assessment_data.get(
-        "questionnaire_version"
-    )
-
-    if (
-        not isinstance(questionnaire_version, str)
-        or not questionnaire_version.strip()
-    ):
+    questionnaire_version = assessment_data.get("questionnaire_version")
+    if not isinstance(questionnaire_version, str) or not questionnaire_version.strip():
         raise EmotionAdapterError(
             "Missing or invalid questionnaire_version."
         )
 
     responses = assessment_data.get("responses")
-
     if not isinstance(responses, dict) or not responses:
-        raise EmotionAdapterError(
-            "Missing or invalid responses."
-        )
+        raise EmotionAdapterError("Missing or invalid responses.")
 
     if any(
-        not isinstance(question_id, str)
-        or not question_id.strip()
+        not isinstance(question_id, str) or not question_id.strip()
         for question_id in responses
     ):
-        raise EmotionAdapterError(
-            "Invalid question ID in responses."
-        )
+        raise EmotionAdapterError("Invalid question ID in responses.")
 
     try:
-        profile = _mock_predict_emotional_profile(
-            assessment_data
-        )
-
+        engine = predictor or run_emotion_engine
+        profile = engine(assessment_data)
         validate_emotional_profile(profile)
-
         return profile
 
     except EmotionAdapterError:
         raise
-
     except Exception as exc:
         raise EmotionAdapterError(
-            "Emotional profile generation failed."
+            f"Emotional profile generation failed: {exc}"
         ) from exc
-def test_empty_responses_rejected():
-    data = {
-        "questionnaire_version": "v1",
-        "responses": {},
-    }
-
-    with pytest.raises(EmotionAdapterError):
-        predict_emotional_profile(data)
-
-
-def test_blank_questionnaire_version_rejected():
-    data = {
-        "questionnaire_version": "   ",
-        "responses": {"Q1": 2},
-    }
-
-    with pytest.raises(EmotionAdapterError):
-        predict_emotional_profile(data)

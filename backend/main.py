@@ -12,6 +12,8 @@ from backend.schemas import (
     MusicSessionResponse,
     FeedbackCreate,
     FeedbackResponse,
+    CompleteAssessmentRequest,
+    CompleteAssessmentResponse,
 )
 from backend.services.emotion_service import (
     create_emotional_assessment,
@@ -26,6 +28,10 @@ from backend.services.music_session_service import (
 from backend.services.feedback_service import (
     create_feedback,
     get_feedback_by_session,
+)
+from backend.services.assessment_workflow_service import (
+    AssessmentWorkflowError,
+    run_assessment_workflow,
 )
 
 
@@ -92,6 +98,29 @@ def create_assessment(
             emotional_goal=payload.emotional_goal,
         )
     except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
+
+@app.post(
+    "/api/assessments/complete",
+    response_model=CompleteAssessmentResponse,
+)
+def complete_assessment(payload: CompleteAssessmentRequest):
+    try:
+        result = run_assessment_workflow(
+            assessment_data=payload.assessment_data,
+            safety_responses=payload.safety_responses,
+            preferences=payload.preferences,
+            top_k=payload.top_k,
+        )
+        return {
+            "user_id": payload.user_id.strip(),
+            **result,
+        }
+    except AssessmentWorkflowError as exc:
         raise HTTPException(
             status_code=400,
             detail=str(exc),
