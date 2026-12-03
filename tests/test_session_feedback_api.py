@@ -11,38 +11,9 @@ from backend.main import app
 
 
 @pytest.fixture
-def client():
-    test_engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
+def client(isolated_test_client):
+    return isolated_test_client
 
-    TestingSessionLocal = sessionmaker(
-        bind=test_engine,
-        autoflush=False,
-        expire_on_commit=False,
-    )
-
-    Base.metadata.create_all(bind=test_engine)
-
-    def override_get_db():
-        db = TestingSessionLocal()
-        try:
-            yield db
-        finally:
-            db.close()
-
-    app.dependency_overrides[get_db] = override_get_db
-
-    # Avoid running the application lifespan against the real database.
-    test_client = TestClient(app)
-
-    yield test_client
-
-    app.dependency_overrides.clear()
-    Base.metadata.drop_all(bind=test_engine)
-    test_engine.dispose()
 
 
 @pytest.fixture
@@ -111,7 +82,7 @@ def test_create_session_with_nonexistent_assessment(client):
         },
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 404
 
 
 def test_get_music_session(client, session_id):

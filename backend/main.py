@@ -1,10 +1,12 @@
-from contextlib import asynccontextmanager
+﻿from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from backend.auth import get_current_student, router as auth_router
 from backend.database.db import get_db, init_db
+from backend.database.models import Student
 from backend.schemas import (
     EmotionalAssessmentCreate,
     EmotionalAssessmentResponse,
@@ -48,9 +50,44 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.include_router(auth_router)
+
+
+def student_user_id(student: Student) -> str:
+    return str(student.id)
+
+
+def get_owned_assessment(
+    db: Session,
+    assessment_id: int,
+    student: Student,
+):
+    assessment = get_assessment_by_id(db, assessment_id)
+
+    if assessment is None or assessment.user_id != student_user_id(student):
+        raise HTTPException(status_code=404, detail="Assessment not found.")
+
+    return assessment
+
+
+def get_owned_session(
+    db: Session,
+    session_id: int,
+    student: Student,
+):
+    session = get_music_session_by_id(db, session_id)
+
+    if (
+        session is None
+        or session.assessment.user_id != student_user_id(student)
+    ):
+        raise HTTPException(status_code=404, detail="Music session not found.")
+
+    return session
+
 
 # -------------------------
-# Root and Health
+# Public Root and Health
 # -------------------------
 
 @app.get("/")
@@ -88,27 +125,28 @@ def health_check(db: Session = Depends(get_db)):
 def create_assessment(
     payload: EmotionalAssessmentCreate,
     db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
 ):
     try:
         return create_emotional_assessment(
             db=db,
-            user_id=payload.user_id,
+            user_id=student_user_id(student),
             reported_mood=payload.reported_mood,
             mood_intensity=payload.mood_intensity,
             emotional_goal=payload.emotional_goal,
         )
     except ValueError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=str(exc),
-        ) from exc
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post(
     "/api/assessments/complete",
     response_model=CompleteAssessmentResponse,
 )
-def complete_assessment(payload: CompleteAssessmentRequest):
+def complete_assessment(
+    payload: CompleteAssessmentRequest,
+    student: Student = Depends(get_current_student),
+):
     try:
         result = run_assessment_workflow(
             assessment_data=payload.assessment_data,
@@ -117,14 +155,11 @@ def complete_assessment(payload: CompleteAssessmentRequest):
             top_k=payload.top_k,
         )
         return {
-            "user_id": payload.user_id.strip(),
+            "user_id": student_user_id(student),
             **result,
         }
     except AssessmentWorkflowError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=str(exc),
-        ) from exc
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get(
@@ -134,16 +169,9 @@ def complete_assessment(payload: CompleteAssessmentRequest):
 def read_assessment(
     assessment_id: int,
     db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
 ):
-    assessment = get_assessment_by_id(db, assessment_id)
-
-    if assessment is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Assessment not found.",
-        )
-
-    return assessment
+    return get_owned_assessment(db, assessment_id, student)
 
 
 @app.get(
@@ -153,14 +181,14 @@ def read_assessment(
 def read_user_assessments(
     user_id: str,
     db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
 ):
-    if not user_id.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="User ID cannot be empty.",
-        )
+    authenticated_user_id = student_user_id(student)
 
-    return get_user_assessments(db, user_id.strip())
+    if user_id != authenticated_user_id:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    return get_user_assessments(db, authenticated_user_id)
 
 
 # -------------------------
@@ -175,7 +203,10 @@ def read_user_assessments(
 def create_session(
     payload: MusicSessionCreate,
     db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
 ):
+    get_owned_assessment(db, payload.assessment_id, student)
+
     try:
         return create_music_session(
             db=db,
@@ -185,10 +216,7 @@ def create_session(
             duration_seconds=payload.duration_seconds,
         )
     except ValueError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=str(exc),
-        ) from exc
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get(
@@ -198,16 +226,9 @@ def create_session(
 def read_session(
     session_id: int,
     db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
 ):
-    session = get_music_session_by_id(db, session_id)
-
-    if session is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Music session not found.",
-        )
-
-    return session
+    return get_owned_session(db, session_id, student)
 
 
 @app.patch(
@@ -217,16 +238,16 @@ def read_session(
 def finish_session(
     session_id: int,
     db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
 ):
+    get_owned_session(db, session_id, student)
+
     try:
         return end_music_session(db, session_id)
     except ValueError as exc:
         status_code = (
-            404
-            if str(exc) == "Music session does not exist."
-            else 400
+            404 if str(exc) == "Music session does not exist." else 400
         )
-
         raise HTTPException(
             status_code=status_code,
             detail=str(exc),
@@ -245,7 +266,10 @@ def finish_session(
 def submit_feedback(
     payload: FeedbackCreate,
     db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
 ):
+    get_owned_session(db, payload.session_id, student)
+
     try:
         return create_feedback(
             db=db,
@@ -256,13 +280,9 @@ def submit_feedback(
         )
     except ValueError as exc:
         message = str(exc)
-
         status_code = (
-            404
-            if message == "Music session does not exist."
-            else 400
+            404 if message == "Music session does not exist." else 400
         )
-
         raise HTTPException(
             status_code=status_code,
             detail=message,
@@ -276,13 +296,9 @@ def submit_feedback(
 def read_session_feedback(
     session_id: int,
     db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
 ):
-    # Verify the session exists before looking for its feedback.
-    if get_music_session_by_id(db, session_id) is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Music session not found.",
-        )
+    get_owned_session(db, session_id, student)
 
     feedback = get_feedback_by_session(db, session_id)
 

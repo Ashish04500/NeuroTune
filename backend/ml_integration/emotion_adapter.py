@@ -141,7 +141,7 @@ def predict_emotional_profile(
         )
 
     responses = assessment_data.get("responses")
-    if not isinstance(responses, dict) or not responses:
+    if not isinstance(responses, dict):
         raise EmotionAdapterError("Missing or invalid responses.")
 
     if any(

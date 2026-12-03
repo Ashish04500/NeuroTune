@@ -1,8 +1,74 @@
 ﻿import pytest
 
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from backend.database.db import Base, get_db
+from backend.database import models
+from backend.main import app
+
 from ml.emotion.predict import predict_emotional_profile
 from ml.safety import assess_safety
 from ml.recommendation import generate_recommendations
+
+
+@pytest.fixture
+def isolated_test_client():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+
+    TestingSessionLocal = sessionmaker(
+        bind=engine,
+        autoflush=False,
+        expire_on_commit=False,
+    )
+
+    Base.metadata.create_all(bind=engine)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    client = TestClient(app)
+
+    try:
+        registration = client.post(
+            "/api/auth/register",
+            json={
+                "full_name": "Test Student",
+                "email": "test.student@neurotune.test",
+                "password": "TestPassword123!",
+                "college_name": "Test College",
+                "department": "Computer Science",
+                "course": "B.Tech",
+                "academic_year": "3rd Year",
+            },
+        )
+
+        assert registration.status_code == 201, registration.text
+
+        token = registration.json()["access_token"]
+        client.headers.update({
+            "Authorization": f"Bearer {token}"
+        })
+
+        yield client
+
+    finally:
+        client.close()
+        app.dependency_overrides.clear()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
 
 
 @pytest.fixture

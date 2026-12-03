@@ -11,40 +11,9 @@ from backend.main import app
 
 
 @pytest.fixture
-def client():
-    test_engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
+def client(isolated_test_client):
+    return isolated_test_client
 
-    TestingSessionLocal = sessionmaker(
-        bind=test_engine,
-        autoflush=False,
-        expire_on_commit=False,
-    )
-
-    Base.metadata.create_all(bind=test_engine)
-
-    def override_get_db():
-        db = TestingSessionLocal()
-        try:
-            yield db
-        finally:
-            db.close()
-
-    app.dependency_overrides[get_db] = override_get_db
-
-    # Do not enter the TestClient context manager here:
-    # the application's startup lifespan would initialize
-    # the real project database.
-    test_client = TestClient(app)
-
-    yield test_client
-
-    app.dependency_overrides.clear()
-    Base.metadata.drop_all(bind=test_engine)
-    test_engine.dispose()
 
 
 def test_root_endpoint(client):
@@ -79,7 +48,7 @@ def test_create_assessment(client):
     data = response.json()
 
     assert data["id"] > 0
-    assert data["user_id"] == "test_user"
+    assert data["user_id"] == "1"
     assert data["reported_mood"] == "stressed"
     assert data["mood_intensity"] == 7
     assert data["emotional_goal"] == "relaxation"
@@ -119,11 +88,11 @@ def test_get_user_assessments(client):
 
     client.post("/api/assessments", json=payload)
 
-    response = client.get("/api/users/user_123/assessments")
+    response = client.get("/api/users/1/assessments")
 
     assert response.status_code == 200
     assert len(response.json()) == 1
-    assert response.json()[0]["user_id"] == "user_123"
+    assert response.json()[0]["user_id"] == "1"
 
 
 def test_invalid_mood_intensity(client):
@@ -147,5 +116,4 @@ def test_empty_user_id_is_rejected(client):
 
     response = client.post("/api/assessments", json=payload)
 
-    assert response.status_code == 400
-    assert response.json()["detail"] == "User ID cannot be empty."
+    assert response.status_code == 422

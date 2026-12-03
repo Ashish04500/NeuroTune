@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
 
 # -------------------------
@@ -8,7 +8,14 @@ from pydantic import BaseModel, ConfigDict, Field
 # -------------------------
 
 class EmotionalAssessmentCreate(BaseModel):
-    user_id: str = Field(min_length=1, max_length=100)
+    user_id: str | None = Field(default=None, max_length=100)
+
+    @field_validator("user_id")
+    @classmethod
+    def reject_blank_user_id(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("user_id cannot be blank.")
+        return value
     reported_mood: str = Field(min_length=1, max_length=50)
     mood_intensity: int = Field(ge=1, le=10)
     emotional_goal: str | None = Field(default=None, max_length=100)
@@ -77,11 +84,18 @@ class FeedbackResponse(BaseModel):
 # -------------------------
 
 class CompleteAssessmentRequest(BaseModel):
-    user_id: str = Field(min_length=1, max_length=100)
+    user_id: str | None = Field(default=None, max_length=100)
+
+    @field_validator("user_id")
+    @classmethod
+    def reject_blank_user_id(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("user_id cannot be blank.")
+        return value
     assessment_data: dict
     safety_responses: dict | None = None
     preferences: dict | None = None
-    top_k: int = Field(default=5, ge=1, le=14)
+    top_k: StrictInt = Field(default=5, ge=1, le=14)
 
 
 class CompleteAssessmentResponse(BaseModel):
