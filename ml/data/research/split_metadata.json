@@ -1,0 +1,302 @@
+{
+  "config_version": "1.0.0",
+  "dataset_id": "xinxiang_psychological_temporal_2021",
+  "random_seed": 42,
+  "rounding_convention": "Sequential train_test_split: stage 1 train_size=0.70 (int/floor), stage 2 split remainder 0.50/0.50 into val and test.",
+  "split_counts": {
+    "total": 24292,
+    "train": 17004,
+    "val": 3644,
+    "test": 3644
+  },
+  "disjoint_participant_ids_verified": true,
+  "validation": {
+    "total_participants": 24292,
+    "gad7_score_discrepancies": 0,
+    "phq9_score_discrepancies": 0,
+    "gad7_max": 21,
+    "phq9_max": 27
+  },
+  "dimensions": {
+    "F1_raw": {
+      "train": [
+        17004,
+        16
+      ],
+      "val": [
+        3644,
+        16
+      ],
+      "test": [
+        3644,
+        16
+      ]
+    },
+    "F1_std": {
+      "train": [
+        17004,
+        16
+      ],
+      "val": [
+        3644,
+        16
+      ],
+      "test": [
+        3644,
+        16
+      ]
+    },
+    "F2_raw": {
+      "train": [
+        17004,
+        15
+      ],
+      "val": [
+        3644,
+        15
+      ],
+      "test": [
+        3644,
+        15
+      ]
+    },
+    "F2_std": {
+      "train": [
+        17004,
+        15
+      ],
+      "val": [
+        3644,
+        15
+      ],
+      "test": [
+        3644,
+        15
+      ]
+    },
+    "F3_norm": {
+      "train": [
+        17004,
+        2
+      ],
+      "val": [
+        3644,
+        2
+      ],
+      "test": [
+        3644,
+        2
+      ]
+    },
+    "F3_std": {
+      "train": [
+        17004,
+        2
+      ],
+      "val": [
+        3644,
+        2
+      ],
+      "test": [
+        3644,
+        2
+      ]
+    }
+  },
+  "all_zero_distribution": {
+    "train": {
+      "count": 4977,
+      "total": 17004,
+      "percentage": 29.27
+    },
+    "val": {
+      "count": 1098,
+      "total": 3644,
+      "percentage": 30.13
+    },
+    "test": {
+      "count": 1138,
+      "total": 3644,
+      "percentage": 31.23
+    },
+    "overall": {
+      "count": 7213,
+      "total": 24292,
+      "percentage": 29.69
+    }
+  },
+  "identical_pattern_overlap": {
+    "unique_patterns_total": 7854,
+    "unique_patterns_train": 5868,
+    "unique_patterns_val": 1645,
+    "unique_patterns_test": 1638,
+    "val_rows_matching_train_pattern": 2610,
+    "val_rows_matching_train_pct": 71.62,
+    "test_rows_matching_train_pattern": 2608,
+    "test_rows_matching_train_pct": 71.57
+  },
+  "scaler_parameters": {
+    "F1_std": {
+      "feature_names": [
+        "ANX_01",
+        "ANX_02",
+        "ANX_03",
+        "ANX_04",
+        "ANX_05",
+        "ANX_06",
+        "ANX_07",
+        "DEP_01",
+        "DEP_02",
+        "DEP_03",
+        "DEP_04",
+        "DEP_05",
+        "DEP_06",
+        "DEP_07",
+        "DEP_08",
+        "DEP_09"
+      ],
+      "mean": [
+        0.390967,
+        0.275994,
+        0.349036,
+        0.247706,
+        0.159727,
+        0.28458,
+        0.192719,
+        0.541284,
+        0.463597,
+        0.442367,
+        0.493413,
+        0.337626,
+        0.388085,
+        0.350271,
+        0.162903,
+        0.08498
+      ],
+      "std": [
+        0.571867,
+        0.535812,
+        0.590019,
+        0.525668,
+        0.420047,
+        0.535382,
+        0.462894,
+        0.640881,
+        0.57615,
+        0.674,
+        0.628569,
+        0.58998,
+        0.602962,
+        0.608388,
+        0.429228,
+        0.320275
+      ],
+      "var": [
+        0.327032,
+        0.287095,
+        0.348122,
+        0.276327,
+        0.17644,
+        0.286634,
+        0.214271,
+        0.410728,
+        0.331949,
+        0.454277,
+        0.395099,
+        0.348076,
+        0.363563,
+        0.370136,
+        0.184237,
+        0.102576
+      ]
+    },
+    "F2_std": {
+      "feature_names": [
+        "ANX_01",
+        "ANX_02",
+        "ANX_03",
+        "ANX_04",
+        "ANX_05",
+        "ANX_06",
+        "ANX_07",
+        "DEP_01",
+        "DEP_02",
+        "DEP_03",
+        "DEP_04",
+        "DEP_05",
+        "DEP_06",
+        "DEP_07",
+        "DEP_08"
+      ],
+      "mean": [
+        0.390967,
+        0.275994,
+        0.349036,
+        0.247706,
+        0.159727,
+        0.28458,
+        0.192719,
+        0.541284,
+        0.463597,
+        0.442367,
+        0.493413,
+        0.337626,
+        0.388085,
+        0.350271,
+        0.162903
+      ],
+      "std": [
+        0.571867,
+        0.535812,
+        0.590019,
+        0.525668,
+        0.420047,
+        0.535382,
+        0.462894,
+        0.640881,
+        0.57615,
+        0.674,
+        0.628569,
+        0.58998,
+        0.602962,
+        0.608388,
+        0.429228
+      ],
+      "var": [
+        0.327032,
+        0.287095,
+        0.348122,
+        0.276327,
+        0.17644,
+        0.286634,
+        0.214271,
+        0.410728,
+        0.331949,
+        0.454277,
+        0.395099,
+        0.348076,
+        0.363563,
+        0.370136,
+        0.184237
+      ]
+    },
+    "F3_std": {
+      "feature_names": [
+        "gad7_norm",
+        "phq9_norm"
+      ],
+      "mean": [
+        9.051092,
+        12.090837
+      ],
+      "std": [
+        13.847557,
+        13.655742
+      ],
+      "var": [
+        191.754842,
+        186.479291
+      ]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "experiment_version": "1.0.0",
+  "dataset_version": "xinxiang_psychological_temporal_2021_prep_v1.0.0",
+  "feature_spaces": [
+    "F1_raw",
+    "F1_std",
+    "F2_raw",
+    "F2_std",
+    "F3_norm",
+    "F3_std"
+  ],
+  "algorithms": ["kmeans", "gmm_diag"],
+  "cluster_counts": [2, 3, 4, 5, 6, 7, 8],
+  "primary_seed": 42,
+  "stability_seeds": [42, 7, 21, 100, 2026],
+  "kmeans_params": {
+    "n_init": 10,
+    "max_iter": 300
+  },
+  "gmm_diag_params": {
+    "covariance_type": "diag",
+    "reg_covar": 0.0001,
+    "n_init": 3,
+    "max_iter": 300
+  },
+  "gmm_full_params": {
+    "covariance_type": "full",
+    "reg_covar": 0.0001,
+    "n_init": 3,
+    "max_iter": 300
+  },
+  "train_silhouette_sample_size": 3644,
+  "provisional_selection_criteria": {
+    "note": "Provisional experimental criteria only; not clinically validated thresholds.",
+    "min_cluster_share_pct": 2.0,
+    "min_mean_pairwise_ari": 0.85
+  }
+}

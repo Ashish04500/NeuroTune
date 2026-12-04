@@ -1,4 +1,10 @@
-﻿import pytest
+﻿import os
+
+# Dedicated test-only signing key; never use this outside tests.
+os.environ["JWT_SECRET_KEY"] = "NEUROTUNE_TEST_ONLY_SECRET_CHANGE_ME_2026_123456789"
+os.environ["JWT_ALGORITHM"] = "HS256"
+
+import pytest
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine

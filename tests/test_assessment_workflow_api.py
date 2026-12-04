@@ -30,6 +30,11 @@ def test_complete_assessment_success(client, assessment_data):
     assert data["emotional_profile"]["assessment_method"] == (
         "psychometric_rule_based"
     )
+    ml_profile = data["emotional_profile"]["ml_cluster_profile"]
+    assert ml_profile["status"] == "complete"
+    assert ml_profile["cluster_id"] == 1
+    assert ml_profile["is_exploratory"] is True
+    assert "not a diagnosis" in ml_profile["disclaimer"].lower()
     assert data["safety_assessment"]["overall_safety_determined"] is False
     assert data["safety_assessment"]["automatic_contact_notification"] is False
     assert data["recommendation_result"]["status"] == "ok"
@@ -115,6 +120,7 @@ def test_complete_assessment_urgent_support_suspends_routine_recommendations(
     assert safety["support_level"] == "urgent_support"
     assert safety["urgent_support_required"] is True
     assert safety["overall_safety_determined"] is False
+    assert data["emotional_profile"]["ml_cluster_profile"]["status"] == "complete"
 
     assert recommendations["status"] == "urgent_safety_override"
     assert recommendations["routine_activities_suspended"] is True
@@ -166,6 +172,7 @@ def test_empty_questionnaire_is_accepted_as_undetermined(
     ] == 0
 
     safety = data["safety_assessment"]
+    assert data["emotional_profile"]["ml_cluster_profile"]["status"] == "not_applicable"
     assert safety["support_level"] == "undetermined"
     assert safety["overall_safety_determined"] is False
     assert safety["automatic_contact_notification"] is False
@@ -192,8 +199,10 @@ def test_positive_phq9_item9_requires_professional_follow_up(
 
     assert response.status_code == 200
 
-    safety = response.json()["safety_assessment"]
+    data = response.json()
+    safety = data["safety_assessment"]
 
+    assert data["emotional_profile"]["ml_cluster_profile"]["status"] == "complete"
     assert safety["support_level"] == "professional_support"
     assert safety["requires_safety_follow_up"] is True
     assert safety["professional_support_recommended"] is True

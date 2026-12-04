@@ -6,7 +6,7 @@ import jwt
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pwdlib import PasswordHash
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -42,6 +42,25 @@ class RegisterRequest(BaseModel):
     department: str = Field(min_length=2, max_length=150)
     course: str = Field(min_length=2, max_length=100)
     academic_year: str = Field(min_length=1, max_length=50)
+
+    @field_validator(
+        "full_name", "email", "college_name", "department",
+        "course", "academic_year", mode="before"
+    )
+    @classmethod
+    def normalize_text_fields(cls, value, info):
+        if isinstance(value, str):
+            value = value.strip()
+            if info.field_name == "email":
+                value = value.lower()
+        return value
+
+    @field_validator("password")
+    @classmethod
+    def reject_blank_password(cls, value):
+        if not value.strip():
+            raise ValueError("Password cannot contain only whitespace.")
+        return value
 
 
 class LoginRequest(BaseModel):
@@ -104,6 +123,7 @@ def get_current_student(
             token,
             JWT_SECRET_KEY,
             algorithms=[JWT_ALGORITHM],
+            options={"require": ["exp", "sub"]},
         )
         subject = payload.get("sub")
         student_id = int(subject)

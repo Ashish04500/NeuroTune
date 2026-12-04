@@ -18,7 +18,13 @@ venv/
 # Model files
 ml/models/*
 !ml/models/.gitkeep
+!ml/models/clustering_model_v1.joblib
+!ml/models/clustering_model_v1_metadata.json
 
 # OS
 .DS_Store
 Thumbs.db
+# Node.js frontend
+node_modules/
+dist/
+.vite/

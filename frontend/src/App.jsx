@@ -1,0 +1,589 @@
+﻿import { useEffect, useMemo, useState } from "react";
+import questionnaire from "./data/questionnaire.json";
+import "./App.css";
+
+const API = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
+const TOKEN_KEY = "neurotune_access_token";
+
+async function apiRequest(path, options = {}, token = null) {
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
+  };
+
+  const response = await fetch(`${API}${path}`, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const detail = data.detail;
+    throw new Error(
+      typeof detail === "string"
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((item) => item.msg).join(", ")
+          : "Request failed. Please try again."
+    );
+  }
+
+  return data;
+}
+
+function AuthScreen({ onAuthenticated }) {
+  const [mode, setMode] = useState("login");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState({
+    full_name: "",
+    email: "",
+    password: "",
+    college_name: "",
+    department: "",
+    course: "",
+    academic_year: "",
+  });
+
+  function update(event) {
+    setForm({ ...form, [event.target.name]: event.target.value });
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    setBusy(true);
+
+    try {
+      const payload =
+        mode === "login"
+          ? { email: form.email, password: form.password }
+          : form;
+
+      const result = await apiRequest(`/api/auth/${mode === "login" ? "login" : "register"}`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      localStorage.setItem(TOKEN_KEY, result.access_token);
+      onAuthenticated(result.student, result.access_token);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="auth-layout">
+      <section className="auth-brand">
+        <div className="brand-mark">N</div>
+        <p className="eyebrow">STUDENT WELLNESS COMPANION</p>
+        <h1>Make space for how you feel.</h1>
+        <p className="brand-copy">
+          A student well-being prototype that explores emotional check-ins
+          and personalized wellness recommendations.
+        </p>
+        <div className="brand-note">
+          <span className="pulse-dot" />
+          Your check-in. Your pace. Your space.
+        </div>
+      </section>
+
+      <section className="auth-panel">
+        <div className="auth-card">
+          <p className="eyebrow">WELCOME TO NEUROTUNE</p>
+          <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
+          <p className="muted">
+            {mode === "login"
+              ? "Sign in to continue your wellness check-in."
+              : "Set up your student profile to get started."}
+          </p>
+
+          <div className="auth-tabs">
+            <button className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setError(""); }}>
+              Sign in
+            </button>
+            <button className={mode === "register" ? "active" : ""} onClick={() => { setMode("register"); setError(""); }}>
+              Register
+            </button>
+          </div>
+
+          <form onSubmit={submit} className="form-stack">
+            {mode === "register" && (
+              <>
+                <label>Full name<input name="full_name" value={form.full_name} onChange={update} minLength={2} required /></label>
+              </>
+            )}
+            <label>Email address<input name="email" type="email" value={form.email} onChange={update} required /></label>
+            <label>Password<input name="password" type="password" value={form.password} onChange={update} minLength={8} required /></label>
+
+            {mode === "register" && (
+              <>
+                <label>College / Institution<input name="college_name" value={form.college_name} onChange={update} required /></label>
+                <label>Department<input name="department" value={form.department} onChange={update} required /></label>
+                <label>Course<input name="course" value={form.course} onChange={update} required /></label>
+                <label>Academic year<input name="academic_year" placeholder="e.g. 3rd Year" value={form.academic_year} onChange={update} required /></label>
+              </>
+            )}
+
+            {error && <div className="error-message" role="alert">{error}</div>}
+            <button className="primary-button" disabled={busy}>
+              {busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}
+            </button>
+          </form>
+          <p className="auth-foot">Your account is protected by authenticated access.</p>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function QuestionInput({ question, value, onChange }) {
+  const options = question.options || [];
+
+  if (question.response_type === "multi_select") {
+    const selected = Array.isArray(value) ? value : [];
+
+    function toggle(option) {
+      const exclusive = ["None", "Prefer not to answer", "No preference"];
+      if (selected.includes(option)) {
+        onChange(selected.filter((item) => item !== option));
+      } else if (exclusive.includes(option)) {
+        onChange([option]);
+      } else {
+        onChange([...selected.filter((item) => !exclusive.includes(item)), option]);
+      }
+    }
+
+    return (
+      <div className="option-grid">
+        {options.map((option) => (
+          <label className={`choice-chip ${selected.includes(option) ? "chosen" : ""}`} key={option}>
+            <input type="checkbox" checked={selected.includes(option)} onChange={() => toggle(option)} />
+            <span>{option}</span>
+          </label>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="option-list">
+      {options.map((option, index) => (
+        <label className={`option-row ${value === option ? "chosen" : ""}`} key={option}>
+          <input
+            type="radio"
+            name={question.question_id}
+            value={option}
+            checked={value === option}
+            onChange={() => onChange(option)}
+          />
+          <span className="option-index">{String.fromCharCode(65 + index)}</span>
+          <span>{option}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function Assessment({ token, onResult, onLogout }) {
+  const [responses, setResponses] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const questions = questionnaire.questions;
+  const answered = useMemo(
+    () => questions.filter((question) => {
+      const value = responses[question.question_id];
+      return Array.isArray(value) ? value.length > 0 : Boolean(value);
+    }).length,
+    [questions, responses]
+  );
+
+  const groups = [
+    { id: "anxiety", title: "Anxiety check-in", subtitle: "The following questions ask about the past two weeks." },
+    { id: "depression", title: "Mood check-in", subtitle: "Continue with the next set of questions about the past two weeks." },
+    { id: "student_context", title: "Your current context", subtitle: "A little about what's happening in your student life." },
+    { id: "intervention_preferences", title: "Your preferences", subtitle: "Tell us what kinds of activities you might enjoy." },
+  ];
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+
+    if (answered !== questions.length) {
+      setError(`Please answer all questions. ${questions.length - answered} remaining.`);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const result = await apiRequest(
+        "/api/assessments/complete",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            assessment_data: {
+              questionnaire_version: "v1",
+              responses,
+            },
+            top_k: 5,
+          }),
+        },
+        token
+      );
+      onResult(result);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  let questionNumber = 0;
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <a className="wordmark" href="#top"><span className="brand-mark small">N</span> NeuroTune</a>
+        <div className="topbar-right">
+          <span className="secure-label">Private student check-in</span>
+          <button className="text-button" onClick={onLogout}>Sign out</button>
+        </div>
+      </header>
+
+      <main className="assessment-wrap" id="top">
+        <div className="page-intro">
+          <p className="eyebrow">YOUR WELLNESS CHECK-IN</p>
+          <h1>A moment to check in with yourself.</h1>
+          <p className="muted">Take your time. There are no right or wrong answers.</p>
+        </div>
+
+        <div className="progress-card">
+          <div className="progress-meta"><span>Assessment progress</span><strong>{answered} / {questions.length}</strong></div>
+          <div className="progress-track"><div style={{ width: `${(answered / questions.length) * 100}%` }} /></div>
+        </div>
+
+        <div className="notice-card">
+          <strong>Prototype notice</strong>
+          <p>{questionnaire.prototype_notice} This questionnaire is not a diagnosis, medical advice, or an emergency service. If you may be in immediate danger or might hurt yourself, contact local emergency services or a trusted person or qualified professional now. Do not wait for this assessment.</p>
+        </div>
+
+        <form onSubmit={submit}>
+          {groups.map((group) => {
+            const groupQuestions = questions.filter((question) => question.domain === group.id);
+            if (!groupQuestions.length) return null;
+
+            return (
+              <section className="question-section" key={group.id}>
+                <div className="section-heading">
+                  <span className="section-kicker">{groupQuestions.length} QUESTIONS</span>
+                  <h2>{group.title}</h2>
+                  <p className="muted">{group.subtitle}</p>
+                </div>
+
+                {groupQuestions.map((question) => {
+                  questionNumber += 1;
+                  return (
+                    <article className="question-card" key={question.question_id}>
+                      <div className="question-title">
+                        <span className="question-number">{String(questionNumber).padStart(2, "0")}</span>
+                        <h3>{question.question_text}</h3>
+                      </div>
+                      <QuestionInput
+                        question={question}
+                        value={responses[question.question_id]}
+                        onChange={(value) => setResponses((previous) => ({ ...previous, [question.question_id]: value }))}
+                      />
+                    </article>
+                  );
+                })}
+              </section>
+            );
+          })}
+
+          {error && <div className="error-message" role="alert">{error}</div>}
+          <div className="submit-row">
+            <span className="muted">{answered} of {questions.length} answered</span>
+            <button className="primary-button submit-button" disabled={busy}>
+              {busy ? "Generating your results..." : "Submit check-in"}
+            </button>
+          </div>
+        </form>
+      </main>
+      <footer className="site-footer">NeuroTune · Student well-being prototype</footer>
+    </div>
+  );
+}
+
+function RecommendationCards({ items, mandatory = false }) {
+  if (!items.length) return null;
+
+  return (
+    <div className="recommendation-grid">
+      {items.map((item, index) => (
+        <article
+          className={`recommendation-card${mandatory ? " mandatory-card" : ""}`}
+          key={item.recommendation_id || `${mandatory ? "required" : "optional"}-${index}`}
+        >
+          <div className="recommendation-card-topline">
+            <span className="recommendation-count">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            {item.category && <span className="tag">{item.category}</span>}
+          </div>
+          <h3>{item.title || item.name || item.recommendation_id || "Recommended support"}</h3>
+          <p>{item.description || "Please review this suggested next step."}</p>
+          {item.reason && <p className="recommendation-reason">{item.reason}</p>}
+          {item.duration_minutes && (
+            <span className="recommendation-duration">
+              About {item.duration_minutes} minutes
+            </span>
+          )}
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function Results({ result, onRestart, onLogout }) {
+  const recommendationResult = result?.recommendation_result || {};
+  const recommendations = recommendationResult.recommendations || [];
+  const mandatoryGuidance = recommendationResult.mandatory_safety_guidance || [];
+  const mandatoryIds = new Set(
+    mandatoryGuidance.map((item) => item.recommendation_id).filter(Boolean)
+  );
+  const optionalRecommendations = recommendations.filter(
+    (item) => !item.recommendation_id || !mandatoryIds.has(item.recommendation_id)
+  );
+  const safety = result?.safety_assessment || {};
+  const mlProfile = result?.emotional_profile?.ml_cluster_profile;
+
+  const urgent =
+    safety.urgent_support_required === true ||
+    safety.support_level === "urgent_support";
+
+  const followUp =
+    !urgent && safety.requires_safety_follow_up === true;
+
+  const safetyUndetermined =
+    !urgent &&
+    !followUp &&
+    safety.support_level === "undetermined";
+
+  const routineSuspended =
+    recommendationResult.routine_activities_suspended === true;
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <a className="wordmark" href="#results">
+          <span className="brand-mark small">N</span> NeuroTune
+        </a>
+        <button className="text-button" onClick={onLogout}>Sign out</button>
+      </header>
+
+      <main className="results-wrap" id="results">
+        <p className="eyebrow">YOUR CHECK-IN RESULTS</p>
+        <h1>Your results are ready.</h1>
+        <p className="muted results-intro">
+          These prototype results can help organize your next steps. They are
+          not a clinical diagnosis or a substitute for professional assessment.
+        </p>
+
+        {(urgent || followUp || safetyUndetermined) && (
+          <section
+            className={`safety-priority-card${urgent ? " safety-urgent" : ""}`}
+            aria-live="polite"
+          >
+            <span className="section-kicker">
+              {urgent ? "URGENT HUMAN SUPPORT" : "SAFETY FOLLOW-UP"}
+            </span>
+            <h2>
+              {urgent
+                ? "Please seek immediate in-person support"
+                : followUp
+                  ? "Please connect with a qualified support person"
+                  : "Your safety assessment is incomplete"}
+            </h2>
+            <p>{safety.user_facing_guidance}</p>
+            {urgent && (
+              <p className="safety-extra">
+                If you may act on thoughts of self-harm or cannot stay safe
+                right now, contact local emergency services or go to the
+                nearest emergency department.
+              </p>
+            )}
+            {followUp && (
+              <p className="safety-extra">
+                The screening result does not establish whether you are in
+                immediate danger. A qualified person should clarify your
+                immediate safety promptly.
+              </p>
+            )}
+          </section>
+        )}
+
+        {mandatoryGuidance.length > 0 && (
+          <section className="recommendation-section mandatory-section">
+            <div className="section-heading">
+              <span className="section-kicker">PRIORITY SUPPORT</span>
+              <h2>Important next steps</h2>
+              <p className="muted">
+                These steps are required by the safety and support assessment;
+                they are not optional wellbeing activities.
+              </p>
+            </div>
+            <RecommendationCards items={mandatoryGuidance} mandatory />
+          </section>
+        )}
+
+        {routineSuspended ? (
+          <section className="routine-suspended-card">
+            <h2>Routine activities are paused</h2>
+            <p>
+              Focus on the human support guidance above. Routine wellbeing
+              activities are not being recommended for this result.
+            </p>
+          </section>
+        ) : optionalRecommendations.length > 0 ? (
+          <section className="recommendation-section">
+            <div className="section-heading">
+              <span className="section-kicker">OPTIONAL WELLBEING</span>
+              <h2>Activities you may find helpful</h2>
+              <p className="muted">
+                These are optional suggestions, not treatment or a replacement
+                for human support.
+              </p>
+            </div>
+            <RecommendationCards items={optionalRecommendations} />
+          </section>
+        ) : (
+          <div className="notice-card">
+            <strong>No optional activities were returned</strong>
+            <p>
+              Review the support guidance above. You can also speak with a
+              qualified professional or trusted person.
+            </p>
+          </div>
+        )}
+
+        {mlProfile?.status === "complete" && (
+          <section className="ml-profile-card">
+            <span className="section-kicker">EXPLORATORY MACHINE-LEARNING PROFILE</span>
+            <h2>{mlProfile.profile_label}</h2>
+            <p>{mlProfile.description}</p>
+            <div className="ml-profile-meta">
+              <span>Cluster {mlProfile.cluster_id}</span>
+              <span>K-means | Model v{mlProfile.model_version}</span>
+              <span>{mlProfile.feature_space}</span>
+            </div>
+            <p className="ml-disclaimer">{mlProfile.disclaimer}</p>
+          </section>
+        )}
+
+        {mlProfile?.status === "not_applicable" && (
+          <div className="notice-card">
+            <strong>Exploratory profile not available</strong>
+            <p>{mlProfile.reason}</p>
+          </div>
+        )}
+
+        {mlProfile?.status === "unavailable" && (
+          <div className="notice-card">
+            <strong>Exploratory profile temporarily unavailable</strong>
+            <p>{mlProfile.reason}</p>
+            {mlProfile.disclaimer && (
+              <p className="ml-disclaimer">{mlProfile.disclaimer}</p>
+            )}
+          </div>
+        )}
+
+        <div className="results-disclaimer">
+          NeuroTune is a student wellbeing prototype, not a diagnostic service.
+          The exploratory cluster is not a diagnosis, clinical risk score, or
+          treatment decision. Safety guidance and qualified human support take
+          precedence over all automated outputs.
+        </div>
+
+        <div className="submit-row results-actions">
+          <button className="secondary-button" onClick={onRestart}>
+            Start a new check-in
+          </button>
+        </div>
+      </main>
+      <footer className="site-footer">
+        NeuroTune | Student well-being prototype | Not a diagnostic service
+      </footer>
+    </div>
+  );
+}
+
+export default function App() {
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
+  const [student, setStudent] = useState(null);
+  const [result, setResult] = useState(null);
+  const [checking, setChecking] = useState(Boolean(token));
+  const [sessionError, setSessionError] = useState("");
+
+  useEffect(() => {
+    if (!token) return;
+
+    let active = true;
+    apiRequest("/api/auth/me", {}, token)
+      .then((profile) => {
+        if (active) setStudent(profile);
+      })
+      .catch(() => {
+        localStorage.removeItem(TOKEN_KEY);
+        if (active) {
+          setToken(null);
+          setStudent(null);
+          setSessionError("Your session expired. Please sign in again.");
+        }
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+
+    return () => { active = false; };
+  }, [token]);
+
+  function logout() {
+    localStorage.removeItem(TOKEN_KEY);
+    setToken(null);
+    setStudent(null);
+    setResult(null);
+  }
+
+  function authenticated(profile, accessToken) {
+    setStudent(profile);
+    setToken(accessToken);
+    setSessionError("");
+  }
+
+  if (checking) {
+    return <div className="loading-screen">Checking your session...</div>;
+  }
+
+  if (!token || !student) {
+    return (
+      <>
+        {sessionError && <div className="session-message">{sessionError}</div>}
+        <AuthScreen onAuthenticated={authenticated} />
+      </>
+    );
+  }
+
+  if (result) {
+    return <Results result={result} onRestart={() => setResult(null)} onLogout={logout} />;
+  }
+
+  return (
+    <Assessment
+      token={token}
+      onResult={setResult}
+      onLogout={logout}
+      student={student}
+    />
+  );
+}

@@ -99,6 +99,7 @@ class CompleteAssessmentRequest(BaseModel):
 
 
 class CompleteAssessmentResponse(BaseModel):
+    assessment_id: int
     user_id: str
     emotional_profile: dict
     safety_assessment: dict

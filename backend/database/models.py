@@ -6,6 +6,8 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    JSON,
+    Boolean,
     String,
     Text,
 )
@@ -169,3 +171,46 @@ class Student(Base):
     department: Mapped["Department"] = relationship(
         back_populates="students",
     )
+
+
+class CompletedAssessment(Base):
+    __tablename__ = "completed_assessments"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    questionnaire_data: Mapped[dict] = mapped_column(JSON, nullable=False)
+    emotional_profile: Mapped[dict] = mapped_column(JSON, nullable=False)
+    safety_assessment: Mapped[dict] = mapped_column(JSON, nullable=False)
+    recommendation_result: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+
+
+class SupportContact(Base):
+    __tablename__ = "support_contacts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    college_id: Mapped[int] = mapped_column(
+        ForeignKey("colleges.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    department_id: Mapped[int | None] = mapped_column(
+        ForeignKey("departments.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    contact_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    role: Mapped[str] = mapped_column(String(100), nullable=False)
+    email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

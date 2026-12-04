@@ -1,0 +1,6 @@
+# Exclude raw and participant-level processed datasets from Git
+raw/
+processed/
+*.csv
+*.npy
+*.npz

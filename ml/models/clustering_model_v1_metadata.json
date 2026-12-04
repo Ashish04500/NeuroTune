@@ -1,0 +1,164 @@
+{
+  "model_version": "1.0.0",
+  "algorithm": "kmeans",
+  "hyperparameters": {
+    "algorithm": "lloyd",
+    "copy_x": true,
+    "init": "k-means++",
+    "max_iter": 300,
+    "n_clusters": 3,
+    "n_init": 10,
+    "random_state": 42,
+    "tol": 0.0001,
+    "verbose": 0
+  },
+  "feature_space": "F1_raw",
+  "feature_ordering": [
+    "ANX_01",
+    "ANX_02",
+    "ANX_03",
+    "ANX_04",
+    "ANX_05",
+    "ANX_06",
+    "ANX_07",
+    "DEP_01",
+    "DEP_02",
+    "DEP_03",
+    "DEP_04",
+    "DEP_05",
+    "DEP_06",
+    "DEP_07",
+    "DEP_08",
+    "DEP_09"
+  ],
+  "preprocessing_transformations": {
+    "type": "raw_integer_0_to_3",
+    "params": null
+  },
+  "dataset_version": "xinxiang_psychological_temporal_2021_prep_v1.0.0",
+  "random_seed": 42,
+  "library_versions": {
+    "python": "3.12.10",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "scikit_learn": "1.9.1",
+    "joblib": "1.6.0"
+  },
+  "selection_rationale": "Selected F1_raw + kmeans (K=3) because it converged cleanly, satisfied provisional min cluster share >= 2.0% (13.17%), achieved multi-seed mean ARI = 0.9998 (>= 0.85), and differentiated within-severity-band item patterns beyond the F3 aggregate-score baseline.",
+  "evaluation_metrics": {
+    "validation": {
+      "n_samples": 3644,
+      "n_active_clusters": 3,
+      "silhouette": 0.3498,
+      "davies_bouldin": 1.5721,
+      "calinski_harabasz": 1477.45,
+      "min_cluster_share_pct": 13.17,
+      "cluster_sizes": {
+        "Cluster 0": {
+          "count": 1151,
+          "percentage": 31.59
+        },
+        "Cluster 1": {
+          "count": 2013,
+          "percentage": 55.24
+        },
+        "Cluster 2": {
+          "count": 480,
+          "percentage": 13.17
+        }
+      }
+    },
+    "validation_nonzero": {
+      "n_samples": 2546,
+      "n_active_clusters": 3,
+      "silhouette": 0.1372,
+      "davies_bouldin": 1.9984,
+      "calinski_harabasz": 677.03,
+      "min_cluster_share_pct": 18.85,
+      "cluster_sizes": {
+        "Cluster 0": {
+          "count": 1151,
+          "percentage": 45.21
+        },
+        "Cluster 1": {
+          "count": 915,
+          "percentage": 35.94
+        },
+        "Cluster 2": {
+          "count": 480,
+          "percentage": 18.85
+        }
+      }
+    },
+    "stability": {
+      "seeds": [
+        7,
+        21,
+        42,
+        100,
+        2026
+      ],
+      "n_pairs": 10,
+      "min_ari": 0.9995,
+      "mean_ari": 0.9998,
+      "max_ari": 1.0,
+      "pairwise_values": [
+        1.0,
+        1.0,
+        0.9995,
+        1.0,
+        1.0,
+        0.9995,
+        1.0,
+        0.9995,
+        1.0,
+        0.9995
+      ]
+    },
+    "held_out_test": {
+      "n_samples": 3644,
+      "n_active_clusters": 3,
+      "silhouette": 0.3598,
+      "davies_bouldin": 1.6213,
+      "calinski_harabasz": 1469.26,
+      "min_cluster_share_pct": 12.95,
+      "cluster_sizes": {
+        "Cluster 0": {
+          "count": 1106,
+          "percentage": 30.35
+        },
+        "Cluster 1": {
+          "count": 2066,
+          "percentage": 56.7
+        },
+        "Cluster 2": {
+          "count": 472,
+          "percentage": 12.95
+        }
+      }
+    },
+    "held_out_test_nonzero": {
+      "n_samples": 2506,
+      "n_active_clusters": 3,
+      "silhouette": 0.1378,
+      "davies_bouldin": 2.0049,
+      "calinski_harabasz": 658.48,
+      "min_cluster_share_pct": 18.83,
+      "cluster_sizes": {
+        "Cluster 0": {
+          "count": 1106,
+          "percentage": 44.13
+        },
+        "Cluster 1": {
+          "count": 928,
+          "percentage": 37.03
+        },
+        "Cluster 2": {
+          "count": 472,
+          "percentage": 18.83
+        }
+      }
+    }
+  },
+  "safety_disclaimer": "Exploratory research clustering only. Cluster membership and GMM probabilities never override psychometric scoring or independent DEP_09 safety flags."
+}

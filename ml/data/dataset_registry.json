@@ -1,0 +1,81 @@
+{
+  "registry_version": "1.0.0",
+  "datasets": [
+    {
+      "dataset_id": "xinxiang_psychological_temporal_2021",
+      "title": "Data from: Temporal dynamics in psychological assessments: unveiling a novel dataset from Xinxiang Medical University",
+      "requested_repository_url": "https://zenodo.org/records/10404984",
+      "requested_doi": "10.5281/zenodo.10404984",
+      "latest_version_url": "https://zenodo.org/records/10423537",
+      "latest_version_doi": "10.5281/zenodo.10423537",
+      "concept_doi": "10.5281/zenodo.10404983",
+      "associated_publication": {
+        "title": "Temporal dynamics in psychological assessments: a novel dataset with scales and response times",
+        "journal": "Scientific Data",
+        "year": 2024,
+        "doi": "10.1038/s41597-024-03888-8",
+        "authors": [
+          "Zhao Su",
+          "Rongxun Liu",
+          "Yange Wei",
+          "Ran Zhang",
+          "Xiao Xu",
+          "Yang Zhu",
+          "Yue Wang",
+          "Lifei Liang",
+          "Lijuan Wang",
+          "Fei Zhang",
+          "Xizhe Zhang"
+        ]
+      },
+      "license": "CC-BY-4.0",
+      "access_right": "open",
+      "download_date": "2026-12-02",
+      "local_raw_dir": "ml/data/raw/xinxiang",
+      "excluded_files": [
+        {
+          "filename": "demographic.csv",
+          "reason": "Excluded per P3.1 restriction avoiding demographic data acquisition."
+        }
+      ],
+      "files": [
+        {
+          "filename": "gad7.csv",
+          "source_url": "https://zenodo.org/api/records/10423537/files/gad7.csv/content",
+          "size_bytes": 1375746,
+          "md5": "7025495755569edd7dd5561a706178fb",
+          "sha256": "e47ec29e61f30cadee85ed66d39092fa47f41fecb47544f30626fc33b021218f",
+          "rows": 24292,
+          "columns": 16
+        },
+        {
+          "filename": "phq9.csv",
+          "source_url": "https://zenodo.org/api/records/10423537/files/phq9.csv/content",
+          "size_bytes": 1717995,
+          "md5": "585000bbbec153efde405b3442eda479",
+          "sha256": "0e837b6cf289c4083ebd131e6bc7a52d63eefae3113a8738b57eb8ef51b9aece",
+          "rows": 24292,
+          "columns": 20
+        },
+        {
+          "filename": "pss.csv",
+          "source_url": "https://zenodo.org/api/records/10423537/files/pss.csv/content",
+          "size_bytes": 2585243,
+          "md5": "91d7c288095213d50f62adcfad15117e",
+          "sha256": "ad844acb6c4239be4daf2400bb101dda770b41989523c5c7185c6c468da46397",
+          "rows": 24292,
+          "columns": 30
+        },
+        {
+          "filename": "isi.csv",
+          "source_url": "https://zenodo.org/api/records/10423537/files/isi.csv/content",
+          "size_bytes": 1378464,
+          "md5": "b9976f71c4db473dd31e4b12b40cf592",
+          "sha256": "3e748c0fd7827a271bcd7347a5ca442445596be9c6dbe51743661111ad0d6889",
+          "rows": 24292,
+          "columns": 16
+        }
+      ]
+    }
+  ]
+}

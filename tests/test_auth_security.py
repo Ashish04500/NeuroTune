@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 
 @pytest.fixture
@@ -166,4 +166,77 @@ def test_registration_rejects_blank_academic_details(client, field, value):
     payload[field] = value
 
     response = client.post("/api/auth/register", json=payload)
-    assert response.status_code == 400, response.text
+    assert response.status_code == 422, response.text
+from datetime import datetime, timedelta, timezone
+
+import jwt
+
+from backend.auth import JWT_ALGORITHM, JWT_SECRET_KEY
+
+
+def test_jwt_without_exp_claim_is_rejected(client):
+    token = jwt.encode(
+        {"sub": "1"},
+        JWT_SECRET_KEY,
+        algorithm=JWT_ALGORITHM,
+    )
+    client.headers["Authorization"] = f"Bearer {token}"
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_jwt_without_sub_claim_is_rejected(client):
+    token = jwt.encode(
+        {"exp": datetime.now(timezone.utc) + timedelta(minutes=5)},
+        JWT_SECRET_KEY,
+        algorithm=JWT_ALGORITHM,
+    )
+    client.headers["Authorization"] = f"Bearer {token}"
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_registration_rejects_whitespace_only_password(client):
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "Whitespace Password",
+            "email": "whitespace.password@neurotune.test",
+            "password": "        ",
+            "college_name": "Test College",
+            "department": "Computer Science",
+            "course": "B.Tech",
+            "academic_year": "3rd Year",
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_registration_validates_name_length_after_trimming(client):
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": f" {'A' * 150} ",
+            "email": "trimmed.name@neurotune.test",
+            "password": "ValidPassword123!",
+            "college_name": "Test College",
+            "department": "Computer Science",
+            "course": "B.Tech",
+            "academic_year": "3rd Year",
+        },
+    )
+    assert response.status_code == 201
+
+
+def test_registration_rejects_name_over_limit_after_trimming(client):
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "full_name": "A" * 151,
+            "email": "long.name@neurotune.test",
+            "password": "ValidPassword123!",
+            "college_name": "Test College",
+            "department": "Computer Science",
+            "course": "B.Tech",
+            "academic_year": "3rd Year",
+        },
+    )
+    assert response.status_code == 422
