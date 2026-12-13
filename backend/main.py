@@ -7,7 +7,12 @@ from sqlalchemy.orm import Session
 
 from backend.auth import get_current_student, router as auth_router
 from backend.database.db import get_db, init_db
-from backend.database.models import Student, CompletedAssessment, SupportContact
+from backend.database.models import (
+    Student,
+    CompletedAssessment,
+    SupportContact,
+    YogaSessionFeedback,
+)
 from backend.schemas import (
     EmotionalAssessmentCreate,
     EmotionalAssessmentResponse,
@@ -193,6 +198,113 @@ def complete_assessment(
 
 
 @app.get("/api/support-contacts/me")
+
+@app.get("/api/yoga/recommendations")
+def get_yoga_recommendations(
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    from backend.services.yoga_service import (
+        get_yoga_recommendations as build_yoga_recommendations
+    )
+
+    record = (
+        db.query(CompletedAssessment)
+        .filter(CompletedAssessment.student_id == student.id)
+        .order_by(
+            CompletedAssessment.created_at.desc(),
+            CompletedAssessment.id.desc()
+        )
+        .first()
+    )
+
+    if record is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Completed assessment not found."
+        )
+
+    try:
+        return {
+            "assessment_id": record.id,
+            **build_yoga_recommendations(record)
+        }
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="Unable to generate yoga recommendations from this assessment."
+        ) from exc
+
+
+@app.post("/api/yoga/feedback", status_code=201)
+def submit_yoga_feedback(
+    payload: dict,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    required = {
+        "assessment_id",
+        "activity_id",
+        "completed",
+        "comfort_rating",
+        "helpfulness_rating",
+        "would_repeat"
+    }
+
+    if not required.issubset(payload):
+        raise HTTPException(
+            status_code=400,
+            detail="Missing required yoga feedback fields."
+        )
+
+    record = db.get(
+        CompletedAssessment,
+        payload["assessment_id"]
+    )
+
+    if record is None or record.student_id != student.id:
+        raise HTTPException(
+            status_code=404,
+            detail="Assessment not found."
+        )
+
+    if not isinstance(payload["completed"], bool) or not isinstance(payload["would_repeat"], bool):
+        raise HTTPException(status_code=400, detail="Invalid feedback values.")
+
+    for key in ("comfort_rating", "helpfulness_rating"):
+        value = payload[key]
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 5:
+            raise HTTPException(status_code=400, detail=f"{key} must be an integer from 1 to 5.")
+
+    activity_id = payload["activity_id"]
+    if not isinstance(activity_id, str) or not activity_id.strip() or len(activity_id) > 100:
+        raise HTTPException(status_code=400, detail="Invalid activity_id.")
+
+    feedback = YogaSessionFeedback(
+        student_id=student.id,
+        assessment_id=record.id,
+        activity_id=activity_id,
+        completed=payload["completed"],
+        comfort_rating=payload["comfort_rating"],
+        helpfulness_rating=payload["helpfulness_rating"],
+        would_repeat=payload["would_repeat"],
+        comments=(
+            payload.get("comments")[:1000]
+            if isinstance(payload.get("comments"), str)
+            else None
+        ),
+    )
+
+    db.add(feedback)
+    db.commit()
+    db.refresh(feedback)
+
+    return {
+        "id": feedback.id,
+        "message": "Yoga feedback saved.",
+        "created_at": feedback.created_at
+    }
+
 def get_my_support_contacts(
     db: Session = Depends(get_db),
     student: Student = Depends(get_current_student),
@@ -264,6 +376,36 @@ def get_my_support_contacts(
             }
             for contact in contacts
         ],
+    }
+
+
+@app.get("/api/assessments/completed/latest")
+def get_latest_completed_assessment(
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    # The authenticated student's ID determines ownership.
+    record = (
+        db.query(CompletedAssessment)
+        .filter(CompletedAssessment.student_id == student.id)
+        .order_by(
+            CompletedAssessment.created_at.desc(),
+            CompletedAssessment.id.desc(),
+        )
+        .first()
+    )
+
+    # No saved assessment is a normal case for a first-time student.
+    if record is None:
+        return None
+
+    return {
+        "assessment_id": record.id,
+        "questionnaire_data": record.questionnaire_data,
+        "emotional_profile": record.emotional_profile,
+        "safety_assessment": record.safety_assessment,
+        "recommendation_result": record.recommendation_result,
+        "created_at": record.created_at,
     }
 
 

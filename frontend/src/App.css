@@ -315,3 +315,247 @@ h1, h2, h3, .wordmark { font-family: "Manrope", sans-serif; }
     padding: 20px;
   }
 }
+
+
+/* Yoga recommendations — refined student-facing layout */
+.yoga-section {
+  margin: 54px 0;
+  padding: clamp(22px, 3.5vw, 38px);
+  border: 1px solid #e1eae2;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #fbfdfb 0%, #f3f8f3 100%);
+}
+.yoga-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+}
+.yoga-intro .section-heading { margin-bottom: 0; }
+.yoga-intro h2 {
+  margin: 9px 0 8px;
+  color: #203d32;
+  font-size: clamp(1.7rem, 3vw, 2.25rem);
+  letter-spacing: -.045em;
+}
+.yoga-intro p { max-width: 680px; margin-bottom: 0; }
+.yoga-intro-mark {
+  flex: 0 0 76px;
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #d8e8da;
+  border-radius: 24px;
+  background: #eaf3eb;
+  color: #4e8062;
+  font-size: 2.2rem;
+}
+.yoga-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 22px;
+}
+.yoga-card {
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e2eae3;
+  border-radius: 19px;
+  background: #fff;
+  box-shadow: 0 5px 18px rgba(35, 67, 48, .045);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.yoga-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(35, 67, 48, .09);
+}
+.yoga-card-art {
+  min-height: 104px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: radial-gradient(circle at 80% 20%, #e2efe4 0, transparent 36%), linear-gradient(120deg, #eef5ef, #f7f8ee);
+  color: #47745a;
+}
+.yoga-card-pose .yoga-card-art {
+  background: radial-gradient(circle at 80% 20%, #e8ead8 0, transparent 38%), linear-gradient(120deg, #f0f2e7, #f8f7ee);
+  color: #69794c;
+}
+.yoga-card-breathing .yoga-card-art {
+  background: radial-gradient(circle at 80% 20%, #dceced 0, transparent 38%), linear-gradient(120deg, #edf5f4, #f5f8f7);
+  color: #477b7a;
+}
+.yoga-card-art > span { font-size: 2.5rem; line-height: 1; }
+.yoga-card-art small {
+  font-size: .68rem;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+.yoga-card-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+}
+.yoga-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.yoga-kind {
+  display: inline-flex;
+  padding: 6px 10px;
+  border-radius: 30px;
+  background: #edf5ee;
+  color: #37654b;
+  font-size: .73rem;
+  font-weight: 700;
+}
+.yoga-time { color: #61766a; font-size: .78rem; font-weight: 700; }
+.yoga-card h3 {
+  margin: 17px 0 8px;
+  color: #203b30;
+  font-size: 1.18rem;
+  line-height: 1.35;
+  letter-spacing: -.025em;
+}
+.yoga-description {
+  min-height: 0;
+  margin: 0 0 15px;
+  color: #69786f;
+  font-size: .9rem;
+  line-height: 1.7;
+}
+.yoga-match {
+  display: flex;
+  gap: 9px;
+  margin: 2px 0 17px;
+  padding: 12px 13px;
+  border: 1px solid #e6eee6;
+  border-radius: 11px;
+  background: #f8fbf8;
+  color: #4c7658;
+}
+.yoga-match > span { flex: 0 0 auto; font-size: .85rem; }
+.yoga-match p {
+  margin: 0;
+  color: #63776a;
+  font-size: .8rem;
+  line-height: 1.6;
+}
+.yoga-details {
+  margin-bottom: 18px;
+  border-top: 1px solid #edf1ed;
+  border-bottom: 1px solid #edf1ed;
+}
+.yoga-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  color: #365f48;
+  font-size: .86rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.yoga-details summary::-webkit-details-marker { display: none; }
+.yoga-details summary span { color: #78917d; font-size: 1.1rem; }
+.yoga-details[open] summary span { transform: rotate(45deg); }
+.yoga-detail-body { padding: 0 0 14px; color: #68776d; font-size: .84rem; line-height: 1.65; }
+.yoga-detail-body ol { padding-left: 20px; margin: 0 0 14px; }
+.yoga-detail-body li { padding: 3px 0 3px 3px; }
+.yoga-safety-note { margin-top: 10px; padding: 11px 12px; border-radius: 9px; background: #f7f9f6; }
+.yoga-safety-note strong { color: #4d6554; font-size: .78rem; }
+.yoga-safety-note p { margin: 4px 0 0; color: #718077; font-size: .8rem; line-height: 1.6; }
+.yoga-feedback {
+  margin-top: auto;
+  padding: 16px;
+  border: 1px solid #e7eee7;
+  border-radius: 13px;
+  background: #f8faf8;
+}
+.yoga-feedback-heading { display: flex; flex-direction: column; gap: 3px; margin-bottom: 13px; }
+.yoga-feedback-heading strong { color: #345440; font-size: .88rem; }
+.yoga-feedback-heading span { color: #87938a; font-size: .73rem; }
+.yoga-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 10px 0;
+  color: #586a5e;
+  font-size: .82rem;
+  cursor: pointer;
+}
+.yoga-check input { width: 16px; height: 16px; margin: 0; accent-color: #397653; }
+.yoga-feedback-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 11px;
+  margin: 13px 0;
+}
+.yoga-feedback-fields label {
+  display: grid;
+  gap: 7px;
+  color: #607166;
+  font-size: .76rem;
+  font-weight: 700;
+}
+.yoga-feedback-fields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 30px 9px 10px;
+  border: 1px solid #dce6dd;
+  border-radius: 9px;
+  outline: none;
+  background: #fff;
+  color: #415449;
+  font: inherit;
+  font-size: .78rem;
+}
+.yoga-feedback-fields select:focus {
+  border-color: #80a98a;
+  box-shadow: 0 0 0 3px rgba(91, 154, 126, .13);
+}
+.yoga-submit {
+  width: 100%;
+  min-height: 43px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: #286b58;
+  color: white;
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 700;
+  transition: background .15s ease;
+}
+.yoga-submit:hover:not(:disabled) { background: #1d5545; }
+.yoga-submit:disabled { background: #e7f0e8; color: #477456; cursor: default; opacity: 1; }
+.yoga-section > .ml-disclaimer {
+  margin: 22px 2px 0;
+  color: #829087;
+  font-size: .76rem;
+  line-height: 1.65;
+}
+@media (max-width: 760px) {
+  .yoga-section { padding: 20px 15px; border-radius: 17px; }
+  .yoga-grid { grid-template-columns: 1fr; gap: 16px; }
+  .yoga-intro-mark { flex-basis: 54px; width: 54px; height: 54px; border-radius: 17px; font-size: 1.7rem; }
+  .yoga-card-content { padding: 18px; }
+}
+@media (max-width: 430px) {
+  .yoga-intro { align-items: flex-start; gap: 10px; }
+  .yoga-intro-mark { display: none; }
+  .yoga-feedback-fields { grid-template-columns: 1fr; }
+  .yoga-card-meta { align-items: flex-start; flex-direction: column; }
+}

@@ -360,7 +360,107 @@ function RecommendationCards({ items, mandatory = false }) {
   );
 }
 
-function Results({ result, onRestart, onLogout }) {
+
+function YogaRecommendations({ token, assessmentId }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [feedback, setFeedback] = useState({});
+  const [saved, setSaved] = useState({});
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/api/yoga/recommendations", {}, token)
+      .then((value) => { if (active) setData(value); })
+      .catch((err) => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, [token, assessmentId]);
+
+  async function submitFeedback(item) {
+    const value = feedback[item.activity_id] || {};
+    try {
+      await apiRequest("/api/yoga/feedback", {
+        method: "POST",
+        body: JSON.stringify({
+          assessment_id: assessmentId, activity_id: item.activity_id,
+          completed: Boolean(value.completed), comfort_rating: Number(value.comfort || 3),
+          helpfulness_rating: Number(value.helpfulness || 3),
+          would_repeat: Boolean(value.repeat),
+        }),
+      }, token);
+      setSaved((previous) => ({ ...previous, [item.activity_id]: true }));
+    } catch (err) { setError(err.message); }
+  }
+
+  if (error) return <section className="recommendation-section"><div className="notice-card"><strong>Yoga recommendations unavailable</strong><p>{error}</p></div></section>;
+  if (!data) return <section className="recommendation-section"><p className="muted">Preparing your yoga suggestions...</p></section>;
+  if (!data.recommendations?.length) return <section className="recommendation-section"><div className="notice-card"><strong>Yoga suggestions</strong><p>{data.message || "No yoga activities are available for this assessment."}</p></div></section>;
+
+  return (
+    <section className="recommendation-section yoga-section">
+      <div className="yoga-intro">
+        <div>
+          <span className="section-kicker">PERSONALIZED WELLNESS</span>
+          <h2>Your yoga space</h2>
+          <p className="muted">Gentle practices selected around your assessment preferences. Choose what feels comfortable today — these are optional wellness activities, not treatment.</p>
+        </div>
+        <div className="yoga-intro-mark" aria-hidden="true">✦</div>
+      </div>
+      <div className="yoga-grid">
+        {data.recommendations.map((item) => (
+          <article className={`yoga-card yoga-card-${item.kind || "activity"}`} key={item.activity_id}>
+            <div className="yoga-card-art" aria-hidden="true">
+              <span>{item.kind === "pose" ? "◌" : item.kind === "session" ? "✧" : "〰"}</span>
+              <small>{item.kind === "pose" ? "MOVE GENTLY" : item.kind === "session" ? "TAKE A MOMENT" : "BREATHE EASY"}</small>
+            </div>
+            <div className="yoga-card-content">
+              <div className="yoga-card-meta">
+                <span className="yoga-kind">{item.kind === "pose" ? "Individual pose" : item.kind === "session" ? "Complete session" : "Breathing practice"}</span>
+                <span className="yoga-time">{item.duration_minutes} min <span aria-hidden="true">·</span> {item.difficulty}</span>
+              </div>
+              <h3>{item.name}</h3>
+              <p className="yoga-description">{item.description}</p>
+              <div className="yoga-match"><span aria-hidden="true">✦</span><p>{item.reason}</p></div>
+              <details className="yoga-details">
+                <summary>Instructions & precautions <span aria-hidden="true">＋</span></summary>
+                <div className="yoga-detail-body">
+                  <ol>{item.steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
+                  <div className="yoga-safety-note"><strong>Modifications</strong><p>{item.modifications.join(" ")}</p></div>
+                  <div className="yoga-safety-note"><strong>Precautions</strong><p>{item.precautions.join(" ")}</p></div>
+                </div>
+              </details>
+              <div className="yoga-feedback">
+                <div className="yoga-feedback-heading">
+                  <strong>Your feedback</strong>
+                  <span>Helps improve future suggestions</span>
+                </div>
+                <label className="yoga-check">
+                  <input type="checkbox" checked={Boolean(feedback[item.activity_id]?.completed)} onChange={(e) => setFeedback((prev) => ({ ...prev, [item.activity_id]: { ...prev[item.activity_id], completed: e.target.checked } }))}/>
+                  <span>I completed this activity</span>
+                </label>
+                <div className="yoga-feedback-fields">
+                  <label>Comfort
+                    <select value={feedback[item.activity_id]?.comfort || "3"} onChange={(e) => setFeedback((prev) => ({ ...prev, [item.activity_id]: { ...prev[item.activity_id], comfort: e.target.value } }))}><option value="1">1 — Uncomfortable</option><option value="2">2 — Slightly uncomfortable</option><option value="3">3 — Okay</option><option value="4">4 — Comfortable</option><option value="5">5 — Very comfortable</option></select>
+                  </label>
+                  <label>How helpful was it?
+                    <select value={feedback[item.activity_id]?.helpfulness || "3"} onChange={(e) => setFeedback((prev) => ({ ...prev, [item.activity_id]: { ...prev[item.activity_id], helpfulness: e.target.value } }))}><option value="1">1 — Not helpful</option><option value="2">2 — A little</option><option value="3">3 — Somewhat</option><option value="4">4 — Helpful</option><option value="5">5 — Very helpful</option></select>
+                  </label>
+                </div>
+                <label className="yoga-check">
+                  <input type="checkbox" checked={Boolean(feedback[item.activity_id]?.repeat)} onChange={(e) => setFeedback((prev) => ({ ...prev, [item.activity_id]: { ...prev[item.activity_id], repeat: e.target.checked } }))}/>
+                  <span>I would try this again</span>
+                </label>
+                <button type="button" className="yoga-submit" onClick={() => submitFeedback(item)} disabled={Boolean(saved[item.activity_id])}>{saved[item.activity_id] ? "✓ Feedback saved" : "Submit feedback"}</button>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+      <p className="ml-disclaimer">Relevance scores are rule-based matching scores, not effectiveness percentages. Yoga instructions and safety notes require qualified instructor review before real-world use. Stop any movement that causes pain, dizziness or discomfort.</p>
+    </section>
+  );
+}
+
+function Results({ result, onRestart, onLogout, token }) {
   const recommendationResult = result?.recommendation_result || {};
   const recommendations = recommendationResult.recommendations || [];
   const mandatoryGuidance = recommendationResult.mandatory_safety_guidance || [];
@@ -513,6 +613,10 @@ function Results({ result, onRestart, onLogout }) {
           </div>
         )}
 
+        {!routineSuspended && !urgent && !followUp && !safetyUndetermined && (
+          <YogaRecommendations token={token} assessmentId={result?.assessment_id} />
+        )}
+
         <div className="results-disclaimer">
           NeuroTune is a student wellbeing prototype, not a diagnostic service.
           The exploratory cluster is not a diagnosis, clinical risk score, or
@@ -543,26 +647,57 @@ const [authMode, setAuthMode] = useState("login");
   const [sessionError, setSessionError] = useState("");
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      setChecking(false);
+      return;
+    }
 
     let active = true;
-    apiRequest("/api/auth/me", {}, token)
-      .then((profile) => {
-        if (active) setStudent(profile);
-      })
-      .catch(() => {
-        localStorage.removeItem(TOKEN_KEY);
-        if (active) {
+    setChecking(true);
+
+    async function restoreStudentSession() {
+      try {
+        const profile = await apiRequest("/api/auth/me", {}, token);
+        if (!active) return;
+
+        setStudent(profile);
+
+        // Restore this student's latest saved result, if one exists.
+        const savedResult = await apiRequest(
+          "/api/assessments/completed/latest",
+          {},
+          token
+        );
+
+        if (active) setResult(savedResult || null);
+      } catch (err) {
+        if (!active) return;
+
+        // A missing assessment is normal for a student taking the test
+        // for the first time. Other errors should remain visible.
+        if (err.message === "Assessment not found.") {
+          setResult(null);
+        } else if (
+          err.message === "Invalid or expired authentication token."
+        ) {
+          localStorage.removeItem(TOKEN_KEY);
           setToken(null);
           setStudent(null);
+          setResult(null);
           setSessionError("Your session expired. Please sign in again.");
+        } else {
+          setSessionError(err.message);
         }
-      })
-      .finally(() => {
+      } finally {
         if (active) setChecking(false);
-      });
+      }
+    }
 
-    return () => { active = false; };
+    restoreStudentSession();
+
+    return () => {
+      active = false;
+    };
   }, [token]);
 
   function logout() {
@@ -573,7 +708,9 @@ const [authMode, setAuthMode] = useState("login");
   }
 
   function authenticated(profile, accessToken) {
+    setChecking(true);
     setStudent(profile);
+    setResult(null);
     setToken(accessToken);
     setSessionError("");
   }
@@ -614,7 +751,7 @@ const [authMode, setAuthMode] = useState("login");
 }
 
   if (result) {
-    return <Results result={result} onRestart={() => setResult(null)} onLogout={logout} />;
+    return <Results result={result} onRestart={() => setResult(null)} onLogout={logout} token={token} />;
   }
 
   return (

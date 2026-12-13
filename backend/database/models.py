@@ -214,3 +214,45 @@ class SupportContact(Base):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+
+
+
+class YogaSessionFeedback(Base):
+    __tablename__ = "yoga_session_feedback"
+
+    id: Mapped[int] = mapped_column(
+        Integer, primary_key=True, index=True
+    )
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    assessment_id: Mapped[int] = mapped_column(
+        ForeignKey("completed_assessments.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+    activity_id: Mapped[str] = mapped_column(
+        String(100), nullable=False
+    )
+    completed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False
+    )
+    comfort_rating: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
+    helpfulness_rating: Mapped[int] = mapped_column(
+        Integer, nullable=False
+    )
+    would_repeat: Mapped[bool] = mapped_column(
+        Boolean, nullable=False
+    )
+    comments: Mapped[str | None] = mapped_column(
+        Text, nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False
+    )

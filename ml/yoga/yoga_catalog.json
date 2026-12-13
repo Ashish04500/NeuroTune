@@ -1,0 +1,278 @@
+{
+  "catalog_version": "1.0.0",
+  "notice": "Wellness education only; not treatment, diagnosis, or a substitute for qualified care. Activities require review by a qualified yoga instructor before real-world deployment.",
+  "activities": [
+    {
+      "activity_id": "POSE_BALASANA",
+      "kind": "pose",
+      "name": "Balasana (Child's Pose)",
+      "category": "Restorative pose",
+      "description": "A supported resting position. Use a cushion under the torso or head if helpful; skip it if kneeling or hip/knee positioning is uncomfortable.",
+      "duration_minutes": 3,
+      "difficulty": "beginner",
+      "intensity": "low",
+      "focus_tags": [
+        "rest",
+        "gentle_movement",
+        "relaxation"
+      ],
+      "steps": [
+        "Kneel on a comfortable surface with knees only as wide as feels comfortable.",
+        "Fold forward only as far as comfortable; support the head and torso with cushions if needed.",
+        "Breathe naturally and leave the pose slowly."
+      ],
+      "modifications": [
+        "Place a cushion between the thighs and calves.",
+        "Use a seated resting position instead if kneeling is uncomfortable."
+      ],
+      "precautions": [
+        "Avoid if kneeling, hip, ankle, or knee positions cause pain; choose the seated alternative."
+      ],
+      "source_review_required": true
+    },
+    {
+      "activity_id": "POSE_TADASANA",
+      "kind": "pose",
+      "name": "Tadasana (Mountain Pose)",
+      "category": "Standing posture",
+      "description": "A simple standing alignment and body-awareness practice. A wall or chair can be used for balance support.",
+      "duration_minutes": 3,
+      "difficulty": "beginner",
+      "intensity": "low",
+      "focus_tags": [
+        "mindful_movement",
+        "focus",
+        "gentle_movement"
+      ],
+      "steps": [
+        "Stand with feet comfortably apart and knees soft.",
+        "Let arms rest by your sides and notice your balance.",
+        "Breathe naturally for a few comfortable breaths."
+      ],
+      "modifications": [
+        "Stand beside a wall or sit upright in a chair."
+      ],
+      "precautions": [
+        "Use support if balance is uncertain; stop if dizzy or uncomfortable."
+      ],
+      "source_review_required": true
+    },
+    {
+      "activity_id": "POSE_SEATED_SIDE_STRETCH",
+      "kind": "pose",
+      "name": "Seated Side Stretch",
+      "category": "Gentle seated stretch",
+      "description": "A gentle seated side-body stretch suitable for a short study break.",
+      "duration_minutes": 3,
+      "difficulty": "beginner",
+      "intensity": "low",
+      "focus_tags": [
+        "study_break",
+        "gentle_movement",
+        "focus"
+      ],
+      "steps": [
+        "Sit on a stable chair with both feet supported.",
+        "Raise one arm only as far as comfortable and lean slightly to the opposite side.",
+        "Return to centre and repeat on the other side without forcing the stretch."
+      ],
+      "modifications": [
+        "Keep both hands on your lap and simply lengthen your spine."
+      ],
+      "precautions": [
+        "Do not force range of motion; stop if pain, numbness, or dizziness occurs."
+      ],
+      "source_review_required": true
+    },
+    {
+      "activity_id": "POSE_VIPARITA_LEGS_WALL",
+      "kind": "pose",
+      "name": "Supported Legs-Up Rest (Wall Alternative)",
+      "category": "Restorative rest",
+      "description": "A quiet supported rest option. A chair-supported version is available; it is not suitable for everyone.",
+      "duration_minutes": 5,
+      "difficulty": "beginner",
+      "intensity": "low",
+      "focus_tags": [
+        "rest",
+        "relaxation"
+      ],
+      "steps": [
+        "Choose a comfortable position near a wall or use a chair to support the lower legs.",
+        "Keep the position easy and breathe naturally.",
+        "Exit slowly, rolling to one side or sitting up gradually."
+      ],
+      "modifications": [
+        "Rest calves on a chair instead of placing legs against a wall."
+      ],
+      "precautions": [
+        "Skip this position if it causes discomfort, pressure, dizziness, or is unsuitable for your circumstances; choose seated relaxation."
+      ],
+      "source_review_required": true
+    },
+    {
+      "activity_id": "BREATH_NATURAL_AWARENESS",
+      "kind": "breathing",
+      "name": "Natural Breath Awareness",
+      "category": "Breathing practice",
+      "description": "Notice the natural breath without holding it, forcing depth, or changing its rhythm.",
+      "duration_minutes": 3,
+      "difficulty": "beginner",
+      "intensity": "very_low",
+      "focus_tags": [
+        "relaxation",
+        "focus",
+        "mindfulness"
+      ],
+      "steps": [
+        "Sit or lie in a comfortable supported position.",
+        "Notice the breath as it naturally moves in and out.",
+        "If attention wanders, gently return to noticing the next natural breath."
+      ],
+      "modifications": [
+        "Keep eyes open and focus on a neutral object if closing the eyes is uncomfortable."
+      ],
+      "precautions": [
+        "Do not use breath retention or forceful breathing. Stop and return to normal breathing if uncomfortable, dizzy, or anxious."
+      ],
+      "source_review_required": true
+    },
+    {
+      "activity_id": "BREATH_GENTLE_COUNT",
+      "kind": "breathing",
+      "name": "Gentle Counted Exhalation",
+      "category": "Breathing practice",
+      "description": "A gentle optional counting exercise with no breath holds. Keep the breath comfortable and unforced.",
+      "duration_minutes": 3,
+      "difficulty": "beginner",
+      "intensity": "very_low",
+      "focus_tags": [
+        "relaxation",
+        "wind_down"
+      ],
+      "steps": [
+        "Sit comfortably and breathe normally.",
+        "If comfortable, count softly during a natural exhale; do not lengthen or force it.",
+        "Stop counting and breathe normally whenever you prefer."
+      ],
+      "modifications": [
+        "Use natural breath awareness without counting."
+      ],
+      "precautions": [
+        "No breath retention, rapid breathing, or forced breathing. Stop if dizzy or uncomfortable."
+      ],
+      "source_review_required": true
+    },
+    {
+      "activity_id": "SESSION_STUDY_RESET_5",
+      "kind": "session",
+      "name": "5-Minute Study Break Reset",
+      "category": "Gentle yoga sequence",
+      "description": "A short seated and standing movement break for students who prefer brief sessions.",
+      "duration_minutes": 5,
+      "difficulty": "beginner",
+      "intensity": "low",
+      "focus_tags": [
+        "study_break",
+        "gentle_movement",
+        "focus"
+      ],
+      "steps": [
+        "Begin with 1 minute of natural breath awareness.",
+        "Do 2 minutes of gentle seated side stretches, alternating sides.",
+        "Finish with 2 minutes of supported Mountain Pose or seated posture awareness."
+      ],
+      "modifications": [
+        "Complete the entire sequence seated."
+      ],
+      "precautions": [
+        "Move within a comfortable range; stop for pain, dizziness, or unusual discomfort."
+      ],
+      "source_review_required": true
+    },
+    {
+      "activity_id": "SESSION_GENTLE_UNWIND_10",
+      "kind": "session",
+      "name": "10-Minute Gentle Unwind",
+      "category": "Gentle yoga and relaxation sequence",
+      "description": "A low-intensity sequence combining comfortable movement and quiet rest.",
+      "duration_minutes": 10,
+      "difficulty": "beginner",
+      "intensity": "low",
+      "focus_tags": [
+        "relaxation",
+        "gentle_movement",
+        "wind_down"
+      ],
+      "steps": [
+        "Begin with 2 minutes of natural breath awareness.",
+        "Continue with 3 minutes of gentle seated side stretches and shoulder-free posture awareness.",
+        "Choose 3 minutes of supported Child's Pose or a comfortable seated alternative.",
+        "Finish with 2 minutes of quiet natural breathing."
+      ],
+      "modifications": [
+        "Use a chair for all movements and rest upright."
+      ],
+      "precautions": [
+        "Avoid positions that cause pain or pressure; stop if uncomfortable."
+      ],
+      "source_review_required": true
+    },
+    {
+      "activity_id": "SESSION_EVENING_REST_15",
+      "kind": "session",
+      "name": "15-Minute Evening Rest Routine",
+      "category": "Restorative yoga and relaxation",
+      "description": "A quiet low-intensity routine intended as an optional wind-down activity, not a sleep treatment.",
+      "duration_minutes": 15,
+      "difficulty": "beginner",
+      "intensity": "low",
+      "focus_tags": [
+        "wind_down",
+        "rest",
+        "relaxation"
+      ],
+      "steps": [
+        "Spend 4 minutes in natural breath awareness.",
+        "Spend 4 minutes in a comfortable supported seated or resting position.",
+        "If comfortable, spend 4 minutes in supported legs-on-chair rest or another neutral resting posture.",
+        "Finish with 3 minutes of quiet natural breathing."
+      ],
+      "modifications": [
+        "Remain seated throughout if floor positions are not comfortable."
+      ],
+      "precautions": [
+        "This is not a treatment for sleep problems. Skip any position that is unsuitable or uncomfortable."
+      ],
+      "source_review_required": true
+    },
+    {
+      "activity_id": "SESSION_MINDFUL_MOVEMENT_10",
+      "kind": "session",
+      "name": "10-Minute Mindful Movement",
+      "category": "Gentle movement sequence",
+      "description": "A gentle sequence emphasizing body awareness and unhurried movement.",
+      "duration_minutes": 10,
+      "difficulty": "beginner",
+      "intensity": "low",
+      "focus_tags": [
+        "mindful_movement",
+        "focus",
+        "gentle_movement"
+      ],
+      "steps": [
+        "Begin with 2 minutes of natural breath awareness.",
+        "Spend 3 minutes in supported Mountain Pose or seated posture awareness.",
+        "Spend 3 minutes doing gentle seated side stretches or comfortable shoulder rolls.",
+        "Finish with 2 minutes sitting quietly and noticing body sensations without judgment."
+      ],
+      "modifications": [
+        "Use a stable chair throughout."
+      ],
+      "precautions": [
+        "Do not push through pain, dizziness, or discomfort."
+      ],
+      "source_review_required": true
+    }
+  ]
+}
