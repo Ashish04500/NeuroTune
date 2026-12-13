@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import LandingPage from "./LandingPage";
+import { useEffect, useMemo, useState } from "react";
 import questionnaire from "./data/questionnaire.json";
 import "./App.css";
 
@@ -29,8 +30,8 @@ async function apiRequest(path, options = {}, token = null) {
   return data;
 }
 
-function AuthScreen({ onAuthenticated }) {
-  const [mode, setMode] = useState("login");
+function AuthScreen({ onAuthenticated, initialMode = "login", onBack }) {
+  const [mode, setMode] = useState(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
@@ -90,6 +91,20 @@ function AuthScreen({ onAuthenticated }) {
 
       <section className="auth-panel">
         <div className="auth-card">
+          <button
+  type="button"
+  className="text-button auth-back-button"
+  onClick={onBack}
+>
+  ← Back to home
+</button>
+    <button
+  type="button"
+  className="text-button auth-back-button"
+  onClick={onBack}
+>
+  ← Back to home
+</button>
           <p className="eyebrow">WELCOME TO NEUROTUNE</p>
           <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
           <p className="muted">
@@ -519,6 +534,8 @@ function Results({ result, onRestart, onLogout }) {
 }
 
 export default function App() {
+  const [showAuth, setShowAuth] = useState(false);
+const [authMode, setAuthMode] = useState("login");
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [student, setStudent] = useState(null);
   const [result, setResult] = useState(null);
@@ -565,14 +582,36 @@ export default function App() {
     return <div className="loading-screen">Checking your session...</div>;
   }
 
-  if (!token || !student) {
+
+    if (!token || !student) {
+  if (!showAuth && !sessionError) {
     return (
-      <>
-        {sessionError && <div className="session-message">{sessionError}</div>}
-        <AuthScreen onAuthenticated={authenticated} />
-      </>
+      <LandingPage
+        onStart={(mode) => {
+          setAuthMode(mode);
+          setShowAuth(true);
+        }}
+      />
     );
   }
+
+  return (
+    <>
+      {sessionError && (
+        <div className="session-message">{sessionError}</div>
+      )}
+
+      <AuthScreen
+        initialMode={authMode}
+        onAuthenticated={authenticated}
+        onBack={() => {
+          setShowAuth(false);
+          setSessionError("");
+        }}
+      />
+    </>
+  );
+}
 
   if (result) {
     return <Results result={result} onRestart={() => setResult(null)} onLogout={logout} />;
