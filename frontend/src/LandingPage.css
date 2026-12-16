@@ -758,3 +758,8 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Get Help navigation action */
+.nav-help { padding: 10px 14px; border: 1px solid #d8e3d9; border-radius: 9px; background: #f4f8f4; color: #315d46; font-size: .86rem; font-weight: 700; }
+.nav-help:hover { background: #e6f0e7; }

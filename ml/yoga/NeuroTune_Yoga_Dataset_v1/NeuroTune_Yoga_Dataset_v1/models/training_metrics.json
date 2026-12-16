@@ -1,0 +1,15 @@
+{
+    "model": "RandomForestRegressor",
+    "purpose": "Predict synthetic rule-based relevance scores",
+    "dataset_type": "SYNTHETIC",
+    "training_profiles": 400,
+    "testing_profiles": 100,
+    "training_records": 2400,
+    "testing_records": 600,
+    "features": 37,
+    "mae": 0.000945,
+    "rmse": 0.004168,
+    "r2": 0.999383,
+    "baseline_mae": 0.123943,
+    "target": "relevance_score_rule_based"
+}

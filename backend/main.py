@@ -1,4 +1,6 @@
 ﻿from contextlib import asynccontextmanager
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +14,7 @@ from backend.database.models import (
     CompletedAssessment,
     SupportContact,
     YogaSessionFeedback,
+    MoodJournalEntry,
 )
 from backend.schemas import (
     EmotionalAssessmentCreate,
@@ -22,6 +25,8 @@ from backend.schemas import (
     FeedbackResponse,
     CompleteAssessmentRequest,
     CompleteAssessmentResponse,
+    MoodJournalUpsert,
+    MoodJournalResponse,
 )
 from backend.services.emotion_service import (
     create_emotional_assessment,
@@ -197,8 +202,6 @@ def complete_assessment(
         raise
 
 
-@app.get("/api/support-contacts/me")
-
 @app.get("/api/yoga/recommendations")
 def get_yoga_recommendations(
     db: Session = Depends(get_db),
@@ -305,6 +308,7 @@ def submit_yoga_feedback(
         "created_at": feedback.created_at
     }
 
+@app.get("/api/support-contacts/me")
 def get_my_support_contacts(
     db: Session = Depends(get_db),
     student: Student = Depends(get_current_student),
@@ -377,6 +381,91 @@ def get_my_support_contacts(
             for contact in contacts
         ],
     }
+
+
+# -------------------------
+# Daily Mood Journal APIs
+# -------------------------
+
+JOURNAL_TIMEZONE = ZoneInfo("Asia/Kolkata")
+
+
+def serialize_journal_entry(entry: MoodJournalEntry) -> dict:
+    return {
+        "id": entry.id,
+        "entry_date": entry.entry_date,
+        "mood": entry.mood,
+        "note": entry.note,
+        "created_at": entry.created_at,
+        "updated_at": entry.updated_at,
+    }
+
+
+@app.get("/api/journal", response_model=list[MoodJournalResponse])
+def list_mood_journal_entries(
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    entries = (
+        db.query(MoodJournalEntry)
+        .filter(MoodJournalEntry.student_id == student.id)
+        .order_by(MoodJournalEntry.entry_date.desc(), MoodJournalEntry.id.desc())
+        .all()
+    )
+    return [serialize_journal_entry(entry) for entry in entries]
+
+
+@app.get("/api/journal/today", response_model=MoodJournalResponse | None)
+def get_today_mood_journal_entry(
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    today = datetime.now(JOURNAL_TIMEZONE).date()
+    entry = (
+        db.query(MoodJournalEntry)
+        .filter(
+            MoodJournalEntry.student_id == student.id,
+            MoodJournalEntry.entry_date == today,
+        )
+        .first()
+    )
+    return serialize_journal_entry(entry) if entry else None
+
+
+@app.put("/api/journal/today", response_model=MoodJournalResponse)
+def save_today_mood_journal_entry(
+    payload: MoodJournalUpsert,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    today = datetime.now(JOURNAL_TIMEZONE).date()
+    note = payload.note.strip()
+
+    entry = (
+        db.query(MoodJournalEntry)
+        .filter(
+            MoodJournalEntry.student_id == student.id,
+            MoodJournalEntry.entry_date == today,
+        )
+        .first()
+    )
+
+    if entry is None:
+        entry = MoodJournalEntry(
+            student_id=student.id,
+            entry_date=today,
+            mood=payload.mood,
+            note=note,
+        )
+        db.add(entry)
+    else:
+        entry.mood = payload.mood
+        entry.note = note
+        entry.updated_at = datetime.now(JOURNAL_TIMEZONE)
+
+    db.commit()
+    db.refresh(entry)
+    return serialize_journal_entry(entry)
 
 
 @app.get("/api/assessments/completed/latest")

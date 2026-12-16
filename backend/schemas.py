@@ -1,4 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
+
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
@@ -104,3 +106,26 @@ class CompleteAssessmentResponse(BaseModel):
     emotional_profile: dict
     safety_assessment: dict
     recommendation_result: dict
+
+
+# -------------------------
+# Daily Mood Journal
+# -------------------------
+
+JournalMood = Literal["Very happy", "Good", "Okay", "Low", "Very low"]
+
+
+class MoodJournalUpsert(BaseModel):
+    mood: JournalMood
+    note: str = Field(default="", max_length=1000)
+
+
+class MoodJournalResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    entry_date: date
+    mood: JournalMood
+    note: str
+    created_at: datetime
+    updated_at: datetime

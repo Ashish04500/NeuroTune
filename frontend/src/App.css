@@ -559,3 +559,29 @@ h1, h2, h3, .wordmark { font-family: "Manrope", sans-serif; }
   .yoga-feedback-fields { grid-template-columns: 1fr; }
   .yoga-card-meta { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* Public India-wide support directory */
+.get-help-page .results-wrap { max-width: 900px; }
+.help-emergency-card, .help-service-card, .help-guidance-card { margin: 24px 0; padding: clamp(20px, 3vw, 30px); border: 1px solid var(--line); border-radius: 18px; background: #fff; }
+.help-emergency-card { border-color: #e4b8b1; border-left: 5px solid #a63d32; background: #fff7f5; }
+.help-emergency-card h2, .help-service-card h2, .help-guidance-card h2 { margin: 10px 0; font-size: 1.35rem; }
+.help-emergency-card p, .help-service-card p, .help-guidance-card p { color: #617067; line-height: 1.7; }
+.help-emergency-card p { color: #71463f; }
+.help-kicker { color: var(--green); font-size: .72rem; font-weight: 800; letter-spacing: .12em; }
+.help-emergency-card .help-kicker { color: #963f34; }
+.help-call-button { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; margin: 5px 12px 5px 0; padding: 0 20px; border-radius: 10px; background: var(--green); color: #fff; font-weight: 800; text-decoration: none; }
+.help-call-urgent { background: #a63d32; }
+.help-source-link { display: inline-block; margin: 10px 14px 0 0; color: var(--green-dark); font-size: .86rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.help-service-card { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 20px; }
+.help-service-icon { width: 58px; height: 58px; display: grid; place-items: center; border-radius: 17px; background: var(--mint); color: var(--green); font-size: 1.8rem; }
+.help-number-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0 8px; }
+.help-number-list a { display: flex; flex-direction: column; gap: 5px; padding: 15px; border: 1px solid #dce8de; border-radius: 12px; background: #f8fbf8; color: var(--green-dark); text-decoration: none; }
+.help-number-list strong { font-size: 1.2rem; }
+.help-number-list span { color: var(--muted); font-size: .78rem; }
+.help-guidance-card { background: #f8fbf8; }
+.help-small-note { margin-bottom: 0; font-size: .82rem; }
+.help-disclaimer { margin: 25px 0; padding: 17px 19px; border: 1px solid #e5e8d6; border-radius: 12px; background: #fafbf4; color: #65705b; font-size: .85rem; line-height: 1.7; }
+.auth-help-link { margin: 0 0 14px; padding: 0; }
+@media (max-width: 600px) { .help-service-card { grid-template-columns: 1fr; } .help-number-list { grid-template-columns: 1fr; } }
+

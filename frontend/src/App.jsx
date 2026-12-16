@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import questionnaire from "./data/questionnaire.json";
 import "./App.css";
+import "./Journal.css";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 const TOKEN_KEY = "neurotune_access_token";
@@ -30,7 +31,7 @@ async function apiRequest(path, options = {}, token = null) {
   return data;
 }
 
-function AuthScreen({ onAuthenticated, initialMode = "login", onBack }) {
+function AuthScreen({ onAuthenticated, initialMode = "login", onBack, onShowHelp }) {
   const [mode, setMode] = useState(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -91,13 +92,6 @@ function AuthScreen({ onAuthenticated, initialMode = "login", onBack }) {
 
       <section className="auth-panel">
         <div className="auth-card">
-          <button
-  type="button"
-  className="text-button auth-back-button"
-  onClick={onBack}
->
-  ← Back to home
-</button>
     <button
   type="button"
   className="text-button auth-back-button"
@@ -105,6 +99,7 @@ function AuthScreen({ onAuthenticated, initialMode = "login", onBack }) {
 >
   ← Back to home
 </button>
+          <button type="button" className="text-button auth-help-link" onClick={onShowHelp}>Get Help / Support</button>
           <p className="eyebrow">WELCOME TO NEUROTUNE</p>
           <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
           <p className="muted">
@@ -149,6 +144,60 @@ function AuthScreen({ onAuthenticated, initialMode = "login", onBack }) {
         </div>
       </section>
     </main>
+  );
+}
+
+function GetHelpPage({ onBack }) {
+  return (
+    <div className="app-shell get-help-page">
+      <header className="topbar">
+        <a className="wordmark" href="#help-top" onClick={onBack}>
+          <span className="brand-mark small">N</span> NeuroTune
+        </a>
+        <button type="button" className="text-button" onClick={onBack}>← Back</button>
+      </header>
+
+      <main className="results-wrap" id="help-top">
+        <p className="eyebrow">SUPPORT THAT IS AVAILABLE ACROSS INDIA</p>
+        <h1>You don't have to handle everything alone.</h1>
+        <p className="muted results-intro">
+          If you need support, these national services are a starting point. You can use this page without signing in.
+        </p>
+
+        <section className="help-emergency-card" aria-labelledby="emergency-title">
+          <span className="help-kicker">IMMEDIATE DANGER</span>
+          <h2 id="emergency-title">Emergency response — 112</h2>
+          <p>If you or someone else is in immediate danger, needs urgent medical help, or may act on thoughts of self-harm, call 112 now or go to the nearest hospital emergency department.</p>
+          <a className="help-call-button help-call-urgent" href="tel:112">Call 112</a>
+          <a className="help-source-link" href="https://112.gov.in/" target="_blank" rel="noreferrer">Official 112 website ↗</a>
+        </section>
+
+        <section className="help-service-card" aria-labelledby="telemanas-title">
+          <div className="help-service-icon" aria-hidden="true">♡</div>
+          <div className="help-service-content">
+            <span className="help-kicker">MENTAL HEALTH SUPPORT · INDIA</span>
+            <h2 id="telemanas-title">Tele-MANAS</h2>
+            <p>Free, 24×7 tele-mental-health support through the Government of India's Tele-MANAS service.</p>
+            <div className="help-number-list">
+              <a href="tel:14416"><strong>14416</strong><span>Call Tele-MANAS</span></a>
+              <a href="tel:18008914416"><strong>1-800-891-4416</strong><span>Alternate toll-free number</span></a>
+            </div>
+            <a className="help-source-link" href="https://telemanas.mohfw.gov.in/" target="_blank" rel="noreferrer">Tele-MANAS official website ↗</a>
+          </div>
+        </section>
+
+        <section className="help-guidance-card">
+          <h2>Looking for in-person professional care?</h2>
+          <p>You can visit the psychiatry or mental-health outpatient department at a government medical college or hospital. If the situation is urgent, go directly to the nearest hospital emergency department. For immediate danger, call 112.</p>
+          <p className="help-small-note">NeuroTune does not verify individual doctors, clinics, hospital availability, or appointment slots. Please confirm details directly with the healthcare facility.</p>
+        </section>
+
+        <div className="help-disclaimer" role="note">
+          <strong>Important:</strong> NeuroTune is a student wellbeing prototype, not a healthcare provider, crisis line, or emergency service. This page cannot assess emergencies or connect you to a responder. If you are unsure what to do in an immediate crisis, call 112 or seek urgent in-person help.
+        </div>
+      </main>
+      <footer className="site-footer">NeuroTune · Student well-being prototype · Support information for India</footer>
+    </div>
   );
 }
 
@@ -200,7 +249,7 @@ function QuestionInput({ question, value, onChange }) {
   );
 }
 
-function Assessment({ token, onResult, onLogout }) {
+function Assessment({ token, onResult, onLogout, onShowHelp, onShowJournal }) {
   const [responses, setResponses] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -262,6 +311,8 @@ function Assessment({ token, onResult, onLogout }) {
         <a className="wordmark" href="#top"><span className="brand-mark small">N</span> NeuroTune</a>
         <div className="topbar-right">
           <span className="secure-label">Private student check-in</span>
+          <button type="button" className="text-button" onClick={onShowJournal}>Mood Journal</button>
+          <button type="button" className="text-button" onClick={onShowHelp}>Get Help</button>
           <button className="text-button" onClick={onLogout}>Sign out</button>
         </div>
       </header>
@@ -460,7 +511,7 @@ function YogaRecommendations({ token, assessmentId }) {
   );
 }
 
-function Results({ result, onRestart, onLogout, token }) {
+function Results({ result, onRestart, onLogout, token, onShowHelp, onShowJournal }) {
   const recommendationResult = result?.recommendation_result || {};
   const recommendations = recommendationResult.recommendations || [];
   const mandatoryGuidance = recommendationResult.mandatory_safety_guidance || [];
@@ -494,7 +545,11 @@ function Results({ result, onRestart, onLogout, token }) {
         <a className="wordmark" href="#results">
           <span className="brand-mark small">N</span> NeuroTune
         </a>
-        <button className="text-button" onClick={onLogout}>Sign out</button>
+        <div className="topbar-right">
+          <button type="button" className="text-button" onClick={onShowJournal}>Mood Journal</button>
+          <button type="button" className="text-button" onClick={onShowHelp}>Get Help</button>
+          <button className="text-button" onClick={onLogout}>Sign out</button>
+        </div>
       </header>
 
       <main className="results-wrap" id="results">
@@ -637,9 +692,299 @@ function Results({ result, onRestart, onLogout, token }) {
   );
 }
 
+
+const MOOD_OPTIONS = [
+  { value: "Very happy", emoji: "😄", label: "Very happy" },
+  { value: "Good", emoji: "🙂", label: "Good" },
+  { value: "Okay", emoji: "😐", label: "Okay" },
+  { value: "Low", emoji: "😔", label: "Low" },
+  { value: "Very low", emoji: "😞", label: "Very low" },
+];
+
+
+const MOOD_SCORES = {
+  "Very happy": 5,
+  "Good": 4,
+  "Okay": 3,
+  "Low": 2,
+  "Very low": 1,
+};
+
+function localDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function MoodInsights({ entries }) {
+  const entryByDate = new Map(entries.map((entry) => [entry.entry_date, entry]));
+  const today = new Date();
+
+  const lastSevenDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - (6 - index));
+    const key = localDateKey(date);
+    return {
+      key,
+      day: date.toLocaleDateString(undefined, { weekday: "short" }),
+      entry: entryByDate.get(key) || null,
+    };
+  });
+
+  const lastThirtyDays = Array.from({ length: 30 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - (29 - index));
+    const key = localDateKey(date);
+    return { key, date, entry: entryByDate.get(key) || null };
+  });
+
+  const counts = MOOD_OPTIONS.map((option) => ({
+    ...option,
+    count: entries.filter((entry) => entry.mood === option.value).length,
+  }));
+  const maxCount = Math.max(1, ...counts.map((item) => item.count));
+  const recordedDays = entries.length;
+  const recentEntries = lastSevenDays.filter((item) => item.entry);
+  const averageRecentMood = recentEntries.length
+    ? recentEntries.reduce((sum, item) => sum + (MOOD_SCORES[item.entry.mood] || 0), 0) / recentEntries.length
+    : null;
+
+  return (
+    <section className="mood-insights" aria-labelledby="mood-insights-title">
+      <div className="mood-insights-heading">
+        <div>
+          <span className="section-kicker">YOUR JOURNAL AT A GLANCE</span>
+          <h2 id="mood-insights-title">Mood insights</h2>
+          <p className="muted">A visual summary of the moods you have recorded. It does not diagnose or explain why you felt a certain way.</p>
+        </div>
+        <div className="mood-total">
+          <strong>{recordedDays}</strong>
+          <span>{recordedDays === 1 ? "entry saved" : "entries saved"}</span>
+        </div>
+      </div>
+
+      {recordedDays === 0 ? (
+        <div className="mood-insights-empty">
+          Save a journal entry to start seeing your mood patterns here.
+        </div>
+      ) : (
+        <>
+          <div className="mood-insights-grid">
+            <article className="mood-insight-card mood-week-card">
+              <div className="mood-insight-card-heading">
+                <div><span className="section-kicker">LAST 7 DAYS</span><h3>Weekly mood trend</h3></div>
+                <span className="mood-insight-caption">{recentEntries.length} of 7 days recorded</span>
+              </div>
+              <div className="mood-week-chart">
+                {lastSevenDays.map(({ key, day, entry }) => {
+                  const option = MOOD_OPTIONS.find((item) => item.value === entry?.mood);
+                  const score = MOOD_SCORES[entry?.mood] || 0;
+                  return (
+                    <div className="mood-week-column" key={key} title={entry ? `${day}: ${entry.mood}` : `${day}: no entry`}>
+                      <div className="mood-week-bar-area">
+                        {entry ? (
+                          <div className={`mood-week-bar mood-score-${score}`}>
+                            <span>{option?.emoji}</span>
+                          </div>
+                        ) : <div className="mood-week-no-entry">—</div>}
+                      </div>
+                      <span className="mood-week-day">{day}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mood-insight-footnote">
+                {averageRecentMood === null
+                  ? "No entries recorded in the last 7 days."
+                  : `Average recorded mood level: ${averageRecentMood.toFixed(1)} / 5. This is a simple summary, not a clinical score.`}
+              </p>
+            </article>
+
+            <article className="mood-insight-card mood-distribution-card">
+              <div className="mood-insight-card-heading">
+                <div><span className="section-kicker">ALL ENTRIES</span><h3>Mood distribution</h3></div>
+              </div>
+              <div className="mood-distribution-list">
+                {counts.map((item) => (
+                  <div className="mood-distribution-row" key={item.value}>
+                    <span className="mood-distribution-label"><span>{item.emoji}</span>{item.label}</span>
+                    <div className="mood-distribution-track" aria-label={`${item.count} ${item.label} entries`}>
+                      <div style={{ width: `${(item.count / maxCount) * 100}%` }} />
+                    </div>
+                    <strong>{item.count}</strong>
+                  </div>
+                ))}
+              </div>
+            </article>
+          </div>
+
+          <article className="mood-insight-card mood-calendar-card">
+            <div className="mood-insight-card-heading">
+              <div><span className="section-kicker">LAST 30 DAYS</span><h3>Mood calendar</h3></div>
+              <span className="mood-insight-caption">Each square represents one day</span>
+            </div>
+            <div className="mood-calendar-grid">
+              {lastThirtyDays.map(({ key, date, entry }) => {
+                const option = MOOD_OPTIONS.find((item) => item.value === entry?.mood);
+                const score = MOOD_SCORES[entry?.mood] || 0;
+                return (
+                  <div
+                    key={key}
+                    className={`mood-calendar-day${entry ? ` mood-calendar-score-${score}` : " mood-calendar-empty"}`}
+                    title={`${date.toLocaleDateString(undefined, { day: "numeric", month: "short" })}: ${entry?.mood || "No entry"}`}
+                    aria-label={`${key}: ${entry?.mood || "No entry"}`}
+                  >
+                    {entry ? option?.emoji : ""}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mood-calendar-legend">
+              <span>No entry</span>
+              {MOOD_OPTIONS.map((item) => <span key={item.value}>{item.emoji} {item.label}</span>)}
+            </div>
+          </article>
+
+          <p className="mood-insight-reflection">
+            You have recorded {recordedDays} {recordedDays === 1 ? "day" : "days"} in your journal. Consider adding a short note about what was happening on days you want to remember.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function JournalPage({ token, onBack, onLogout }) {
+  const [mood, setMood] = useState("");
+  const [note, setNote] = useState("");
+  const [entries, setEntries] = useState([]);
+  const [todayEntry, setTodayEntry] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      apiRequest("/api/journal/today", {}, token),
+      apiRequest("/api/journal", {}, token),
+    ]).then(([today, history]) => {
+      if (!active) return;
+      setTodayEntry(today);
+      setMood(today?.mood || "");
+      setNote(today?.note || "");
+      setEntries(Array.isArray(history) ? history : []);
+    }).catch((err) => {
+      if (active) setError(err.message);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [token]);
+
+  async function saveEntry(event) {
+    event.preventDefault();
+    setError("");
+    setMessage("");
+    if (!mood) {
+      setError("Please choose how you feel today.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await apiRequest("/api/journal/today", {
+        method: "PUT",
+        body: JSON.stringify({ mood, note }),
+      }, token);
+      setTodayEntry(saved);
+      setEntries((previous) => [
+        saved,
+        ...previous.filter((entry) => entry.entry_date !== saved.entry_date),
+      ].sort((a, b) => b.entry_date.localeCompare(a.entry_date)));
+      setMessage("Your entry has been saved.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="app-shell journal-page">
+      <header className="topbar">
+        <a className="wordmark" href="#journal"><span className="brand-mark small">N</span> NeuroTune</a>
+        <div className="topbar-right">
+          <button type="button" className="text-button" onClick={onBack}>← Back</button>
+          <button type="button" className="text-button" onClick={onLogout}>Sign out</button>
+        </div>
+      </header>
+      <main className="journal-wrap" id="journal">
+        <div className="journal-heading">
+          <p className="eyebrow">A PRIVATE SPACE FOR YOU</p>
+          <h1>Daily mood journal</h1>
+          <p className="muted">A quick check-in can help you notice how your days are going. There’s no right or wrong answer.</p>
+        </div>
+        <section className="journal-compose-card">
+          <div className="journal-card-heading">
+            <div><span className="section-kicker">TODAY’S CHECK-IN</span><h2>How are you feeling today?</h2></div>
+            <span className="journal-date">{new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}</span>
+          </div>
+          {loading ? <p className="muted">Loading your journal...</p> : (
+            <form onSubmit={saveEntry}>
+              <div className="journal-mood-options" role="group" aria-label="Choose your mood">
+                {MOOD_OPTIONS.map((option) => (
+                  <button
+                    type="button"
+                    key={option.value}
+                    className={`journal-mood-option${mood === option.value ? " selected" : ""}`}
+                    aria-pressed={mood === option.value}
+                    onClick={() => setMood(option.value)}
+                  >
+                    <span className="journal-mood-emoji" aria-hidden="true">{option.emoji}</span>
+                    <span>{option.label}</span>
+                  </button>
+                ))}
+              </div>
+              <label className="journal-note-label" htmlFor="journal-note">Anything you want to write about? <span>Optional · 1000 characters max</span></label>
+              <textarea id="journal-note" value={note} maxLength={1000} onChange={(event) => setNote(event.target.value)} placeholder="Write a little about your day, what happened, or what’s on your mind..." rows={5} />
+              <div className="journal-form-footer"><span>{note.length}/1000</span><button className="primary-button" disabled={saving}>{saving ? "Saving..." : todayEntry ? "Update today's entry" : "Save today's entry"}</button></div>
+            </form>
+          )}
+          {error && <div className="error-message" role="alert">{error}</div>}
+          {message && <p className="journal-success" role="status">{message}</p>}
+        </section>
+        <MoodInsights entries={entries} />
+        <section className="journal-history">
+          <div className="section-heading"><span className="section-kicker">YOUR PAST CHECK-INS</span><h2>Journal history</h2><p className="muted">Only you can access entries saved to your account.</p></div>
+          {loading ? <p className="muted">Loading entries...</p> : entries.length === 0 ? (
+            <div className="journal-empty"><span aria-hidden="true">✧</span><h3>Your journal starts here</h3><p>Save your first mood check-in above. Your past entries will appear here.</p></div>
+          ) : (
+            <div className="journal-entry-list">
+              {entries.map((entry) => {
+                const option = MOOD_OPTIONS.find((item) => item.value === entry.mood);
+                return <article className="journal-entry-card" key={entry.id}>
+                  <div className="journal-entry-mood"><span>{option?.emoji || "•"}</span><div><strong>{entry.mood}</strong><time>{new Date(`${entry.entry_date}T00:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</time></div></div>
+                  {entry.note ? <p>{entry.note}</p> : <p className="muted journal-no-note">No note added.</p>}
+                  {todayEntry?.id === entry.id && <span className="journal-today-tag">Today</span>}
+                </article>;
+              })}
+            </div>
+          )}
+        </section>
+        <p className="journal-disclaimer">Your journal is a personal reflection tool, not a diagnosis or a crisis-support service. If you need urgent help, use Get Help.</p>
+      </main>
+      <footer className="site-footer">NeuroTune · Student well-being prototype</footer>
+    </div>
+  );
+}
+
 export default function App() {
   const [showAuth, setShowAuth] = useState(false);
-const [authMode, setAuthMode] = useState("login");
+  const [showHelp, setShowHelp] = useState(false);
+  const [showJournal, setShowJournal] = useState(false);
+  const [authMode, setAuthMode] = useState("login");
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [student, setStudent] = useState(null);
   const [result, setResult] = useState(null);
@@ -705,6 +1050,7 @@ const [authMode, setAuthMode] = useState("login");
     setToken(null);
     setStudent(null);
     setResult(null);
+    setShowJournal(false);
   }
 
   function authenticated(profile, accessToken) {
@@ -719,11 +1065,19 @@ const [authMode, setAuthMode] = useState("login");
     return <div className="loading-screen">Checking your session...</div>;
   }
 
+  if (showHelp) {
+    return <GetHelpPage onBack={() => setShowHelp(false)} />;
+  }
 
-    if (!token || !student) {
+  if (showJournal && token && student) {
+    return <JournalPage token={token} onBack={() => setShowJournal(false)} onLogout={logout} />;
+  }
+
+  if (!token || !student) {
   if (!showAuth && !sessionError) {
     return (
       <LandingPage
+        onShowHelp={() => setShowHelp(true)}
         onStart={(mode) => {
           setAuthMode(mode);
           setShowAuth(true);
@@ -741,6 +1095,7 @@ const [authMode, setAuthMode] = useState("login");
       <AuthScreen
         initialMode={authMode}
         onAuthenticated={authenticated}
+        onShowHelp={() => setShowHelp(true)}
         onBack={() => {
           setShowAuth(false);
           setSessionError("");
@@ -751,7 +1106,7 @@ const [authMode, setAuthMode] = useState("login");
 }
 
   if (result) {
-    return <Results result={result} onRestart={() => setResult(null)} onLogout={logout} token={token} />;
+    return <Results result={result} onRestart={() => setResult(null)} onLogout={logout} token={token} onShowHelp={() => setShowHelp(true)} onShowJournal={() => setShowJournal(true)} />;
   }
 
   return (
@@ -759,6 +1114,8 @@ const [authMode, setAuthMode] = useState("login");
       token={token}
       onResult={setResult}
       onLogout={logout}
+      onShowHelp={() => setShowHelp(true)}
+      onShowJournal={() => setShowJournal(true)}
       student={student}
     />
   );

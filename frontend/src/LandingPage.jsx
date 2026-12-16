@@ -35,7 +35,7 @@ function WellnessIllustration() {
   );
 }
 
-export default function LandingPage({ onStart }) {
+export default function LandingPage({ onStart, onShowHelp }) {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -74,6 +74,10 @@ export default function LandingPage({ onStart }) {
           <a href="#about" onClick={closeMenu}>About</a>
           <a href="#features" onClick={closeMenu}>Features</a>
           <a href="#how-it-works" onClick={closeMenu}>How it works</a>
+          <button
+            className="nav-help"
+            onClick={() => { closeMenu(); onShowHelp(); }}
+          >Get Help</button>
           <button
             className="nav-login"
             onClick={() => {

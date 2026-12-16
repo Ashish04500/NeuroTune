@@ -1,7 +1,8 @@
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -255,4 +256,27 @@ class YogaSessionFeedback(Base):
         DateTime(timezone=True),
         default=utc_now,
         nullable=False
+    )
+
+
+class MoodJournalEntry(Base):
+    __tablename__ = "mood_journal_entries"
+    __table_args__ = (
+        UniqueConstraint("student_id", "entry_date", name="uq_mood_journal_student_date"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    entry_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    mood: Mapped[str] = mapped_column(String(30), nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
