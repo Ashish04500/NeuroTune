@@ -158,6 +158,9 @@ class Student(Base):
 
     course: Mapped[str] = mapped_column(String(100), nullable=False)
     academic_year: Mapped[str] = mapped_column(String(50), nullable=False)
+    # Nullable for compatibility with accounts created before DOB was introduced.
+    # New registrations must provide a valid DOB through the registration API.
+    date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -280,3 +283,26 @@ class MoodJournalEntry(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
+
+class QuickResetSession(Base):
+    """A student's self-reported check-in around a guided Quick Reset session."""
+    __tablename__ = "quick_reset_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    before_mood: Mapped[str] = mapped_column(String(30), nullable=False)
+    before_stress: Mapped[int] = mapped_column(Integer, nullable=False)
+    after_mood: Mapped[str] = mapped_column(String(30), nullable=False)
+    after_stress: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+    )
+

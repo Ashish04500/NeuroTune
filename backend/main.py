@@ -15,6 +15,7 @@ from backend.database.models import (
     SupportContact,
     YogaSessionFeedback,
     MoodJournalEntry,
+    QuickResetSession,
 )
 from backend.schemas import (
     EmotionalAssessmentCreate,
@@ -307,6 +308,120 @@ def submit_yoga_feedback(
         "message": "Yoga feedback saved.",
         "created_at": feedback.created_at
     }
+
+
+@app.get("/api/yoga/feedback")
+def list_my_yoga_feedback(
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    """Return only the authenticated student's saved yoga feedback."""
+    records = (
+        db.query(YogaSessionFeedback)
+        .filter(YogaSessionFeedback.student_id == student.id)
+        .order_by(
+            YogaSessionFeedback.created_at.desc(),
+            YogaSessionFeedback.id.desc(),
+        )
+        .all()
+    )
+
+    return [
+        {
+            "id": item.id,
+            "assessment_id": item.assessment_id,
+            "activity_id": item.activity_id,
+            "completed": item.completed,
+            "comfort_rating": item.comfort_rating,
+            "helpfulness_rating": item.helpfulness_rating,
+            "would_repeat": item.would_repeat,
+            "comments": item.comments,
+            "created_at": item.created_at,
+        }
+        for item in records
+    ]
+
+
+
+
+# -------------------------
+# Quick Reset APIs
+# -------------------------
+
+QUICK_RESET_MOODS = {"Very happy", "Good", "Okay", "Low", "Very low"}
+
+
+@app.post("/api/quick-reset/sessions", status_code=201)
+def save_quick_reset_session(
+    payload: dict,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    """Save a completed Quick Reset and its self-reported before/after check-ins."""
+    required = {"before_mood", "before_stress", "after_mood", "after_stress", "duration_seconds"}
+    if not required.issubset(payload):
+        raise HTTPException(status_code=400, detail="Missing Quick Reset session fields.")
+
+    for key in ("before_mood", "after_mood"):
+        value = payload[key]
+        if not isinstance(value, str) or value not in QUICK_RESET_MOODS:
+            raise HTTPException(status_code=400, detail=f"Invalid {key}.")
+
+    for key in ("before_stress", "after_stress"):
+        value = payload[key]
+        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 5:
+            raise HTTPException(status_code=400, detail=f"{key} must be an integer from 1 to 5.")
+
+    duration = payload["duration_seconds"]
+    if isinstance(duration, bool) or not isinstance(duration, int) or not 0 <= duration <= 600:
+        raise HTTPException(status_code=400, detail="duration_seconds must be between 0 and 600.")
+
+    record = QuickResetSession(
+        student_id=student.id,
+        before_mood=payload["before_mood"],
+        before_stress=payload["before_stress"],
+        after_mood=payload["after_mood"],
+        after_stress=payload["after_stress"],
+        duration_seconds=duration,
+        completed=True,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return {
+        "id": record.id,
+        "message": "Quick Reset session saved.",
+        "created_at": record.created_at,
+    }
+
+
+@app.get("/api/quick-reset/sessions")
+def list_my_quick_reset_sessions(
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    """Return only the authenticated student's Quick Reset history."""
+    records = (
+        db.query(QuickResetSession)
+        .filter(QuickResetSession.student_id == student.id)
+        .order_by(QuickResetSession.created_at.desc(), QuickResetSession.id.desc())
+        .limit(50)
+        .all()
+    )
+    return [
+        {
+            "id": item.id,
+            "before_mood": item.before_mood,
+            "before_stress": item.before_stress,
+            "after_mood": item.after_mood,
+            "after_stress": item.after_stress,
+            "duration_seconds": item.duration_seconds,
+            "completed": item.completed,
+            "created_at": item.created_at,
+        }
+        for item in records
+    ]
+
 
 @app.get("/api/support-contacts/me")
 def get_my_support_contacts(

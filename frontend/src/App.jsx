@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import questionnaire from "./data/questionnaire.json";
 import "./App.css";
 import "./Journal.css";
+import "./YogaMedia.css";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 const TOKEN_KEY = "neurotune_access_token";
@@ -39,6 +40,7 @@ function AuthScreen({ onAuthenticated, initialMode = "login", onBack, onShowHelp
     full_name: "",
     email: "",
     password: "",
+    date_of_birth: "",
     college_name: "",
     department: "",
     course: "",
@@ -49,9 +51,43 @@ function AuthScreen({ onAuthenticated, initialMode = "login", onBack, onShowHelp
     setForm({ ...form, [event.target.name]: event.target.value });
   }
 
+  function calculateAge(dateOfBirth) {
+    if (!dateOfBirth) return null;
+    const parts = dateOfBirth.split("-").map(Number);
+    if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) return null;
+    const [year, month, day] = parts;
+    const dob = new Date(year, month - 1, day);
+    if (
+      dob.getFullYear() !== year ||
+      dob.getMonth() !== month - 1 ||
+      dob.getDate() !== day
+    ) return null;
+
+    const today = new Date();
+    let age = today.getFullYear() - year;
+    if (
+      today.getMonth() < month - 1 ||
+      (today.getMonth() === month - 1 && today.getDate() < day)
+    ) age -= 1;
+    return age;
+  }
+
   async function submit(event) {
     event.preventDefault();
     setError("");
+
+    if (mode === "register") {
+      const age = calculateAge(form.date_of_birth);
+      if (age === null || age < 0) {
+        setError("Please enter a valid date of birth.");
+        return;
+      }
+      if (age < 18 || age > 28) {
+        setError("NeuroTune registration is currently available only to students aged 18 to 28.");
+        return;
+      }
+    }
+
     setBusy(true);
 
     try {
@@ -121,6 +157,18 @@ function AuthScreen({ onAuthenticated, initialMode = "login", onBack, onShowHelp
             {mode === "register" && (
               <>
                 <label>Full name<input name="full_name" value={form.full_name} onChange={update} minLength={2} required /></label>
+                <label>
+                  Date of birth
+                  <input
+                    name="date_of_birth"
+                    type="date"
+                    value={form.date_of_birth}
+                    onChange={update}
+                    max={new Date().toLocaleDateString("en-CA")}
+                    required
+                  />
+                  <small className="muted">You must be between 18 and 28 years old to register.</small>
+                </label>
               </>
             )}
             <label>Email address<input name="email" type="email" value={form.email} onChange={update} required /></label>
@@ -249,7 +297,7 @@ function QuestionInput({ question, value, onChange }) {
   );
 }
 
-function Assessment({ token, onResult, onLogout, onShowHelp, onShowJournal }) {
+function Assessment({ token, onResult, onLogout, onShowHelp, onShowJournal, onShowProgress, onShowQuickReset }) {
   const [responses, setResponses] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -312,6 +360,8 @@ function Assessment({ token, onResult, onLogout, onShowHelp, onShowJournal }) {
         <div className="topbar-right">
           <span className="secure-label">Private student check-in</span>
           <button type="button" className="text-button" onClick={onShowJournal}>Mood Journal</button>
+          <button type="button" className="text-button" onClick={onShowProgress}>My Progress</button>
+          <button type="button" className="text-button" onClick={onShowQuickReset}>Quick Reset</button>
           <button type="button" className="text-button" onClick={onShowHelp}>Get Help</button>
           <button className="text-button" onClick={onLogout}>Sign out</button>
         </div>
@@ -412,6 +462,42 @@ function RecommendationCards({ items, mandatory = false }) {
 }
 
 
+const YOGA_MEDIA = {
+  SESSION_GENTLE_UNWIND_10: {
+    videoId: "6bq2uUN-oSY",
+    videoTitle: "10 Minute Morning Yoga Stretch | Gentle Yoga Practice All Levels",
+    videoUrl: "https://www.youtube.com/watch?v=6bq2uUN-oSY",
+  },
+  SESSION_EVENING_REST_15: {
+    videoId: "OfU56KeDnrY",
+    videoTitle: "15-Min Gentle Cool Down Yoga | Full Body Relaxation & Stress Relief",
+    videoUrl: "https://www.youtube.com/watch?v=OfU56KeDnrY",
+  },
+};
+
+function YogaActivityIllustration({ kind }) {
+  const isPose = kind === "pose";
+  const isBreathing = kind === "breathing";
+  return (
+    <svg className={`yoga-illustration yoga-illustration-${kind || "activity"}`} viewBox="0 0 320 176" role="img" aria-label={isPose ? "Illustration of a gentle yoga pose" : isBreathing ? "Illustration representing mindful breathing" : "Illustration representing a gentle yoga session"}>
+      <circle cx="254" cy="36" r="24" fill="currentColor" opacity=".12" />
+      <path d="M25 145 C90 132 230 157 295 140" fill="none" stroke="currentColor" strokeWidth="2" opacity=".24" />
+      {isBreathing ? (
+        <g fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+          <path d="M83 74 C112 47 140 47 160 74 C180 101 208 101 237 74" />
+          <path d="M83 98 C112 71 140 71 160 98 C180 125 208 125 237 98" opacity=".65" />
+          <path d="M83 122 C112 95 140 95 160 122 C180 149 208 149 237 122" opacity=".35" />
+        </g>
+      ) : (
+        <g fill="none" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="160" cy="34" r="12" fill="currentColor" stroke="none" />
+          {isPose ? <><path d="M160 50 L160 91 L125 111 L95 111" /><path d="M160 66 L195 84 L220 84" /><path d="M160 91 L138 127 L111 137" /><path d="M160 91 L184 127 L211 137" /></> : <><path d="M160 50 L160 94" /><path d="M160 62 L125 80 L103 66" /><path d="M160 62 L195 80 L217 66" /><path d="M160 94 L132 126 L112 137" /><path d="M160 94 L188 126 L208 137" /></>}
+        </g>
+      )}
+    </svg>
+  );
+}
+
 function YogaRecommendations({ token, assessmentId }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -459,9 +545,19 @@ function YogaRecommendations({ token, assessmentId }) {
       <div className="yoga-grid">
         {data.recommendations.map((item) => (
           <article className={`yoga-card yoga-card-${item.kind || "activity"}`} key={item.activity_id}>
-            <div className="yoga-card-art" aria-hidden="true">
-              <span>{item.kind === "pose" ? "◌" : item.kind === "session" ? "✧" : "〰"}</span>
-              <small>{item.kind === "pose" ? "MOVE GENTLY" : item.kind === "session" ? "TAKE A MOMENT" : "BREATHE EASY"}</small>
+            <div className="yoga-card-art">
+              {YOGA_MEDIA[item.activity_id]?.videoId ? (
+                <img
+                  className="yoga-card-thumbnail"
+                  src={`https://img.youtube.com/vi/${YOGA_MEDIA[item.activity_id].videoId}/hqdefault.jpg`}
+                  alt={`Video preview for ${item.name}`}
+                  loading="lazy"
+                  onError={(event) => { event.currentTarget.style.display = "none"; }}
+                />
+              ) : (
+                <YogaActivityIllustration kind={item.kind} />
+              )}
+              <span className="yoga-art-label">{item.kind === "pose" ? "MOVE GENTLY" : item.kind === "session" ? "TAKE A MOMENT" : "BREATHE EASY"}</span>
             </div>
             <div className="yoga-card-content">
               <div className="yoga-card-meta">
@@ -471,6 +567,19 @@ function YogaRecommendations({ token, assessmentId }) {
               <h3>{item.name}</h3>
               <p className="yoga-description">{item.description}</p>
               <div className="yoga-match"><span aria-hidden="true">✦</span><p>{item.reason}</p></div>
+              <div className="yoga-video-link">
+                <span className="yoga-video-icon" aria-hidden="true">▶</span>
+                <div>
+                  <strong>{YOGA_MEDIA[item.activity_id]?.videoTitle || "Find a guided demonstration"}</strong>
+                  <a
+                    href={YOGA_MEDIA[item.activity_id]?.videoUrl || `https://www.youtube.com/results?search_query=${encodeURIComponent(`${item.name} gentle beginner yoga demonstration`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {YOGA_MEDIA[item.activity_id] ? "Watch on YouTube" : "Search YouTube demonstrations"} ↗
+                  </a>
+                </div>
+              </div>
               <details className="yoga-details">
                 <summary>Instructions & precautions <span aria-hidden="true">＋</span></summary>
                 <div className="yoga-detail-body">
@@ -511,7 +620,7 @@ function YogaRecommendations({ token, assessmentId }) {
   );
 }
 
-function Results({ result, onRestart, onLogout, token, onShowHelp, onShowJournal }) {
+function Results({ result, onRestart, onLogout, token, onShowHelp, onShowJournal, onShowProgress, onShowQuickReset }) {
   const recommendationResult = result?.recommendation_result || {};
   const recommendations = recommendationResult.recommendations || [];
   const mandatoryGuidance = recommendationResult.mandatory_safety_guidance || [];
@@ -547,6 +656,8 @@ function Results({ result, onRestart, onLogout, token, onShowHelp, onShowJournal
         </a>
         <div className="topbar-right">
           <button type="button" className="text-button" onClick={onShowJournal}>Mood Journal</button>
+          <button type="button" className="text-button" onClick={onShowProgress}>My Progress</button>
+          <button type="button" className="text-button" onClick={onShowQuickReset}>Quick Reset</button>
           <button type="button" className="text-button" onClick={onShowHelp}>Get Help</button>
           <button className="text-button" onClick={onLogout}>Sign out</button>
         </div>
@@ -717,6 +828,367 @@ function localDateKey(date) {
   return `${year}-${month}-${day}`;
 }
 
+
+
+const QUICK_RESET_SENSES = [
+  { id: "see", label: "Name 5 things you can see", hint: "Notice colours, shapes, light and details around you." },
+  { id: "feel", label: "Notice 4 things you can feel", hint: "For example, your feet on the floor or your hands resting." },
+  { id: "hear", label: "Listen for 3 things you can hear", hint: "Include sounds nearby or in the distance." },
+  { id: "smell", label: "Notice 2 things you can smell", hint: "If you cannot smell anything, simply skip this one." },
+  { id: "taste", label: "Notice 1 thing you can taste", hint: "Or notice the feeling of your breath in your mouth." },
+];
+
+function QuickResetPage({ token, onBack, onLogout }) {
+  const [step, setStep] = useState("checkin");
+  const [beforeMood, setBeforeMood] = useState("");
+  const [beforeStress, setBeforeStress] = useState(3);
+  const [afterMood, setAfterMood] = useState("");
+  const [afterStress, setAfterStress] = useState(3);
+  const [seconds, setSeconds] = useState(60);
+  const [checkedSenses, setCheckedSenses] = useState([]);
+  const [startedAt, setStartedAt] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (step !== "breathing" && step !== "grounding") return undefined;
+    if (seconds <= 0) return undefined;
+    const timer = window.setInterval(() => {
+      setSeconds((current) => Math.max(0, current - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [step, seconds]);
+
+  function beginReset() {
+    if (!beforeMood) {
+      setError("Choose your mood before starting.");
+      return;
+    }
+    setError("");
+    setStartedAt(Date.now());
+    setSeconds(60);
+    setStep("breathing");
+  }
+
+  function continueToGrounding() {
+    setSeconds(60);
+    setStep("grounding");
+  }
+
+  async function saveSession() {
+    if (!afterMood) {
+      setError("Choose how you feel now to finish your check-in.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    const duration = startedAt ? Math.min(600, Math.max(0, Math.round((Date.now() - startedAt) / 1000))) : 0;
+    try {
+      await apiRequest("/api/quick-reset/sessions", {
+        method: "POST",
+        body: JSON.stringify({
+          before_mood: beforeMood,
+          before_stress: Number(beforeStress),
+          after_mood: afterMood,
+          after_stress: Number(afterStress),
+          duration_seconds: duration,
+        }),
+      }, token);
+      setSaved(true);
+      setStep("complete");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const moodOptions = [
+    { value: "Very happy", emoji: "😄" },
+    { value: "Good", emoji: "🙂" },
+    { value: "Okay", emoji: "😐" },
+    { value: "Low", emoji: "😔" },
+    { value: "Very low", emoji: "😞" },
+  ];
+
+  function MoodChoices({ value, onChange }) {
+    return (
+      <div className="quick-mood-grid" role="group" aria-label="Choose your mood">
+        {moodOptions.map((mood) => (
+          <button type="button" key={mood.value}
+            className={`quick-mood-choice${value === mood.value ? " selected" : ""}`}
+            aria-pressed={value === mood.value} onClick={() => onChange(mood.value)}>
+            <span>{mood.emoji}</span>{mood.value}
+          </button>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-shell quick-reset-page">
+      <header className="topbar">
+        <a className="wordmark" href="#quick-reset" onClick={(event) => event.preventDefault()}>
+          <span className="brand-mark small">N</span> NeuroTune
+        </a>
+        <div className="topbar-right">
+          <button type="button" className="text-button" onClick={onBack}>← Back</button>
+          <button type="button" className="text-button" onClick={onLogout}>Sign out</button>
+        </div>
+      </header>
+
+      <main className="quick-reset-wrap" id="quick-reset">
+        <div className="quick-reset-heading">
+          <p className="eyebrow">A SMALL PAUSE FOR YOURSELF</p>
+          <h1>Quick Reset</h1>
+          <p className="muted">A short guided pause with gentle breathing and a grounding exercise. Go at your own pace.</p>
+        </div>
+
+        <div className="quick-step-track" aria-label="Quick Reset progress">
+          {["checkin", "breathing", "grounding", "checkout"].map((name, index) => (
+            <div className={`quick-step-dot${["checkin", "breathing", "grounding", "checkout", "complete"].indexOf(step) >= index ? " active" : ""}`} key={name}>
+              <span>{index + 1}</span><small>{["Check in", "Breathe", "Ground", "Check out"][index]}</small>
+            </div>
+          ))}
+        </div>
+
+        {step === "checkin" && (
+          <section className="quick-reset-card">
+            <span className="section-kicker">STEP 1 · BEFORE YOU BEGIN</span>
+            <h2>How are you feeling right now?</h2>
+            <p className="muted">There is no right answer. Choose what feels closest.</p>
+            <MoodChoices value={beforeMood} onChange={setBeforeMood} />
+            <div className="quick-stress-control">
+              <label htmlFor="quick-stress-before">How high is your stress right now?</label>
+              <div className="quick-stress-labels"><span>1 · Very low</span><strong>{beforeStress}/5</strong><span>5 · Very high</span></div>
+              <input id="quick-stress-before" type="range" min="1" max="5" step="1" value={beforeStress} onChange={(event) => setBeforeStress(Number(event.target.value))} />
+            </div>
+            <button type="button" className="primary-button" onClick={beginReset}>Start my reset →</button>
+          </section>
+        )}
+
+        {step === "breathing" && (
+          <section className="quick-reset-card quick-exercise-card">
+            <span className="section-kicker">STEP 2 · GENTLE BREATHING</span>
+            <h2>Follow a comfortable rhythm</h2>
+            <p className="muted">Breathe in gently as the circle expands, then breathe out slowly as it contracts. Do not hold your breath or force a deep breath. Return to normal breathing whenever you need.</p>
+            <div className="breathing-stage">
+              <div className="breathing-orb"><span className="breathing-instruction">Breathe<br/>gently</span></div>
+            </div>
+            <div className="quick-timer">{`0:${String(seconds).padStart(2, "0")}`}</div>
+            <p className="muted quick-timer-note">{seconds > 0 ? "One minute · You can stop or move on whenever you like." : "Breathing pause complete. Continue when you're ready."}</p>
+            <div className="quick-actions">
+              <button type="button" className="secondary-button" onClick={continueToGrounding}>Skip to grounding</button>
+              <button type="button" className="primary-button" onClick={continueToGrounding}>{seconds > 0 ? "Continue" : "Next step"}</button>
+            </div>
+          </section>
+        )}
+
+        {step === "grounding" && (
+          <section className="quick-reset-card">
+            <span className="section-kicker">STEP 3 · 5–4–3–2–1 GROUNDING</span>
+            <h2>Gently notice what's around you</h2>
+            <p className="muted">Move through the prompts at your own pace. You do not need to complete every item.</p>
+            <div className="quick-sense-list">
+              {QUICK_RESET_SENSES.map((sense) => (
+                <label className={`quick-sense-item${checkedSenses.includes(sense.id) ? " checked" : ""}`} key={sense.id}>
+                  <input type="checkbox" checked={checkedSenses.includes(sense.id)}
+                    onChange={(event) => setCheckedSenses((current) => event.target.checked ? [...current, sense.id] : current.filter((id) => id !== sense.id))} />
+                  <span><strong>{sense.label}</strong><small>{sense.hint}</small></span>
+                </label>
+              ))}
+            </div>
+            <div className="quick-timer">{`0:${String(seconds).padStart(2, "0")}`}</div>
+            <div className="quick-actions">
+              <button type="button" className="secondary-button" onClick={() => setStep("checkout")}>Skip grounding</button>
+              <button type="button" className="primary-button" onClick={() => setStep("checkout")}>Continue to check-out</button>
+            </div>
+          </section>
+        )}
+
+        {step === "checkout" && (
+          <section className="quick-reset-card">
+            <span className="section-kicker">STEP 4 · AFTER YOUR RESET</span>
+            <h2>How are you feeling now?</h2>
+            <p className="muted">Your response may be the same or different. Both are okay.</p>
+            <MoodChoices value={afterMood} onChange={setAfterMood} />
+            <div className="quick-stress-control">
+              <label htmlFor="quick-stress-after">How high is your stress now?</label>
+              <div className="quick-stress-labels"><span>1 · Very low</span><strong>{afterStress}/5</strong><span>5 · Very high</span></div>
+              <input id="quick-stress-after" type="range" min="1" max="5" step="1" value={afterStress} onChange={(event) => setAfterStress(Number(event.target.value))} />
+            </div>
+            {error && <div className="error-message" role="alert">{error}</div>}
+            <button type="button" className="primary-button" onClick={saveSession} disabled={saving}>{saving ? "Saving your session..." : "Save my check-in"}</button>
+          </section>
+        )}
+
+        {step === "complete" && (
+          <section className="quick-reset-card quick-complete-card">
+            <div className="quick-complete-icon">✓</div>
+            <span className="section-kicker">SESSION SAVED</span>
+            <h2>Thank you for taking a pause.</h2>
+            <p className="muted">Your self-reported check-in has been saved privately to your account.</p>
+            <div className="quick-comparison">
+              <div><small>Before</small><strong>{beforeMood}</strong><span>Stress: {beforeStress}/5</span></div>
+              <div className="quick-comparison-arrow">→</div>
+              <div><small>After</small><strong>{afterMood}</strong><span>Stress: {afterStress}/5</span></div>
+            </div>
+            <p className="quick-result-note">
+              {afterStress < beforeStress ? "You reported a lower stress level after this session." : afterStress > beforeStress ? "You reported a higher stress level after this session. That's okay; a short exercise does not work the same way for everyone." : "You reported the same stress level after this session. That's okay; there is no expected result."}
+            </p>
+            <div className="quick-actions">
+              <button type="button" className="secondary-button" onClick={onBack}>Back to NeuroTune</button>
+              <button type="button" className="primary-button" onClick={() => {
+                setStep("checkin"); setBeforeMood(""); setBeforeStress(3); setAfterMood("");
+                setAfterStress(3); setSeconds(60); setCheckedSenses([]); setStartedAt(null);
+                setSaved(false); setError("");
+              }}>Start another reset</button>
+            </div>
+          </section>
+        )}
+
+        {error && step !== "checkout" && <div className="error-message" role="alert">{error}</div>}
+        <p className="quick-reset-disclaimer">Quick Reset is an optional self-care exercise, not treatment or crisis support. Stop if you feel dizzy, uncomfortable or distressed. If you need urgent help, use Get Help or contact emergency services.</p>
+      </main>
+      <footer className="site-footer">NeuroTune · Student well-being prototype</footer>
+    </div>
+  );
+}
+
+function FeedbackDashboard({ token, onBack, onLogout }) {
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    apiRequest("/api/yoga/feedback", {}, token)
+      .then((data) => {
+        if (active) setRecords(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [token]);
+
+  const summary = useMemo(() => {
+    const total = records.length;
+    const average = (field) => total
+      ? (records.reduce((sum, item) => sum + Number(item[field] || 0), 0) / total).toFixed(1)
+      : "—";
+    const completed = records.filter((item) => item.completed).length;
+    const repeatCount = records.filter((item) => item.would_repeat).length;
+    return {
+      total,
+      completed,
+      comfort: average("comfort_rating"),
+      helpfulness: average("helpfulness_rating"),
+      repeatRate: total ? `${Math.round((repeatCount / total) * 100)}%` : "—",
+    };
+  }, [records]);
+
+  function formatActivity(activityId) {
+    return String(activityId || "Yoga activity")
+      .replace(/[_-]+/g, " ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+
+  return (
+    <div className="app-shell progress-page">
+      <header className="topbar">
+        <a className="wordmark" href="#progress"><span className="brand-mark small">N</span> NeuroTune</a>
+        <div className="topbar-right">
+          <button type="button" className="text-button" onClick={onBack}>← Back</button>
+          <button type="button" className="text-button" onClick={onLogout}>Sign out</button>
+        </div>
+      </header>
+      <main className="progress-wrap" id="progress">
+        <div className="page-intro">
+          <p className="eyebrow">YOUR WELLNESS ACTIVITY HISTORY</p>
+          <h1>Feedback &amp; progress</h1>
+          <p className="muted">A personal summary of the yoga activities you have rated. These numbers reflect your own feedback, not clinical outcomes.</p>
+        </div>
+
+        {error && <div className="error-message" role="alert">{error}</div>}
+
+        <section className="progress-summary-grid" aria-label="Feedback summary">
+          <article className="progress-stat-card">
+            <span className="progress-stat-icon">✓</span>
+            <p>Completed feedback entries</p>
+            <strong>{loading ? "…" : summary.completed}</strong>
+            <small>of {summary.total} feedback entries</small>
+          </article>
+          <article className="progress-stat-card">
+            <span className="progress-stat-icon">♡</span>
+            <p>Average comfort</p>
+            <strong>{loading ? "…" : summary.comfort}<small>/5</small></strong>
+            <small>Your comfort ratings</small>
+          </article>
+          <article className="progress-stat-card">
+            <span className="progress-stat-icon">✦</span>
+            <p>Average helpfulness</p>
+            <strong>{loading ? "…" : summary.helpfulness}<small>/5</small></strong>
+            <small>Your helpfulness ratings</small>
+          </article>
+          <article className="progress-stat-card">
+            <span className="progress-stat-icon">↻</span>
+            <p>Would try again</p>
+            <strong>{loading ? "…" : summary.repeatRate}</strong>
+            <small>Of submitted feedback entries</small>
+          </article>
+        </section>
+
+        <section className="progress-history-section">
+          <div className="section-heading">
+            <span className="section-kicker">YOUR SAVED RESPONSES</span>
+            <h2>Feedback history</h2>
+            <p className="muted">Your most recent feedback appears first.</p>
+          </div>
+          {loading ? (
+            <p className="muted">Loading your feedback...</p>
+          ) : records.length === 0 ? (
+            <div className="progress-empty">
+              <span aria-hidden="true">✧</span>
+              <h3>Your progress starts with feedback</h3>
+              <p>After trying a suggested yoga activity, submit its feedback. Your saved responses will appear here.</p>
+            </div>
+          ) : (
+            <div className="progress-history-list">
+              {records.map((item) => (
+                <article className="progress-history-card" key={item.id}>
+                  <div className="progress-history-top">
+                    <div>
+                      <span className="section-kicker">YOGA ACTIVITY</span>
+                      <h3>{formatActivity(item.activity_id)}</h3>
+                    </div>
+                    <time>{item.created_at ? new Date(item.created_at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "Date unavailable"}</time>
+                  </div>
+                  <div className="progress-history-tags">
+                    <span className={item.completed ? "progress-tag positive" : "progress-tag"}>{item.completed ? "Completed" : "Not completed"}</span>
+                    <span className="progress-tag">Comfort: {item.comfort_rating}/5</span>
+                    <span className="progress-tag">Helpful: {item.helpfulness_rating}/5</span>
+                    <span className="progress-tag">{item.would_repeat ? "Would repeat" : "Would not repeat"}</span>
+                  </div>
+                  {item.comments && <p className="progress-comment">{item.comments}</p>}
+                  <small className="progress-assessment-id">Assessment #{item.assessment_id}</small>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+        <p className="progress-disclaimer">This dashboard summarizes self-reported activity feedback only. It does not measure recovery, diagnose a condition, or establish that an activity is clinically effective.</p>
+      </main>
+      <footer className="site-footer">NeuroTune · Student well-being prototype</footer>
+    </div>
+  );
+}
+
+
 function MoodInsights({ entries }) {
   const entryByDate = new Map(entries.map((entry) => [entry.entry_date, entry]));
   const today = new Date();
@@ -855,7 +1327,7 @@ function MoodInsights({ entries }) {
   );
 }
 
-function JournalPage({ token, onBack, onLogout }) {
+function JournalPage({ token, onBack, onLogout, onShowProgress, onShowQuickReset }) {
   const [mood, setMood] = useState("");
   const [note, setNote] = useState("");
   const [entries, setEntries] = useState([]);
@@ -917,6 +1389,8 @@ function JournalPage({ token, onBack, onLogout }) {
         <a className="wordmark" href="#journal"><span className="brand-mark small">N</span> NeuroTune</a>
         <div className="topbar-right">
           <button type="button" className="text-button" onClick={onBack}>← Back</button>
+          <button type="button" className="text-button" onClick={onShowProgress}>My Progress</button>
+          <button type="button" className="text-button" onClick={onShowQuickReset}>Quick Reset</button>
           <button type="button" className="text-button" onClick={onLogout}>Sign out</button>
         </div>
       </header>
@@ -984,6 +1458,9 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showJournal, setShowJournal] = useState(false);
+  const [showProgress, setShowProgress] = useState(false);
+  const [showQuickReset, setShowQuickReset] = useState(false);
+  const [progressFromJournal, setProgressFromJournal] = useState(false);
   const [authMode, setAuthMode] = useState("login");
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [student, setStudent] = useState(null);
@@ -1051,6 +1528,8 @@ export default function App() {
     setStudent(null);
     setResult(null);
     setShowJournal(false);
+    setShowProgress(false);
+    setShowQuickReset(false);
   }
 
   function authenticated(profile, accessToken) {
@@ -1069,8 +1548,24 @@ export default function App() {
     return <GetHelpPage onBack={() => setShowHelp(false)} />;
   }
 
+  if (showQuickReset && token && student) {
+    return <QuickResetPage token={token} onBack={() => setShowQuickReset(false)} onLogout={logout} />;
+  }
+
+  if (showProgress && token && student) {
+    return <FeedbackDashboard
+      token={token}
+      onBack={() => {
+        setShowProgress(false);
+        if (progressFromJournal) setShowJournal(true);
+        setProgressFromJournal(false);
+      }}
+      onLogout={logout}
+    />;
+  }
+
   if (showJournal && token && student) {
-    return <JournalPage token={token} onBack={() => setShowJournal(false)} onLogout={logout} />;
+    return <JournalPage token={token} onBack={() => setShowJournal(false)} onLogout={logout} onShowProgress={() => { setProgressFromJournal(true); setShowJournal(false); setShowProgress(true); }} onShowQuickReset={() => { setShowJournal(false); setShowQuickReset(true); }} />;
   }
 
   if (!token || !student) {
@@ -1106,7 +1601,7 @@ export default function App() {
 }
 
   if (result) {
-    return <Results result={result} onRestart={() => setResult(null)} onLogout={logout} token={token} onShowHelp={() => setShowHelp(true)} onShowJournal={() => setShowJournal(true)} />;
+    return <Results result={result} onRestart={() => setResult(null)} onLogout={logout} token={token} onShowHelp={() => setShowHelp(true)} onShowJournal={() => setShowJournal(true)} onShowProgress={() => { setProgressFromJournal(false); setShowProgress(true); }} onShowQuickReset={() => setShowQuickReset(true)} />;
   }
 
   return (
@@ -1116,6 +1611,8 @@ export default function App() {
       onLogout={logout}
       onShowHelp={() => setShowHelp(true)}
       onShowJournal={() => setShowJournal(true)}
+      onShowProgress={() => setShowProgress(true)}
+      onShowQuickReset={() => setShowQuickReset(true)}
       student={student}
     />
   );

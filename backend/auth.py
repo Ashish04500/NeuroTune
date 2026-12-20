@@ -1,5 +1,5 @@
 ﻿import os
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import jwt
@@ -42,6 +42,7 @@ class RegisterRequest(BaseModel):
     department: str = Field(min_length=2, max_length=150)
     course: str = Field(min_length=2, max_length=100)
     academic_year: str = Field(min_length=1, max_length=50)
+    date_of_birth: date
 
     @field_validator(
         "full_name", "email", "college_name", "department",
@@ -53,6 +54,21 @@ class RegisterRequest(BaseModel):
             value = value.strip()
             if info.field_name == "email":
                 value = value.lower()
+        return value
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def validate_student_age(cls, value: date):
+        today = date.today()
+        if value > today:
+            raise ValueError("Date of birth cannot be in the future.")
+
+        age = today.year - value.year
+        if (today.month, today.day) < (value.month, value.day):
+            age -= 1
+
+        if age < 18 or age > 28:
+            raise ValueError("NeuroTune registration is available only to students aged 18 to 28.")
         return value
 
     @field_validator("password")
@@ -192,6 +208,7 @@ def register_student(
         department_id=department.id,
         course=course,
         academic_year=academic_year,
+        date_of_birth=payload.date_of_birth,
     )
 
     try:

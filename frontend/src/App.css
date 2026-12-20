@@ -585,3 +585,92 @@ h1, h2, h3, .wordmark { font-family: "Manrope", sans-serif; }
 .auth-help-link { margin: 0 0 14px; padding: 0; }
 @media (max-width: 600px) { .help-service-card { grid-template-columns: 1fr; } .help-number-list { grid-template-columns: 1fr; } }
 
+
+
+/* Yoga feedback and progress dashboard */
+.progress-wrap { width: min(1000px, calc(100% - 40px)); margin: 0 auto; padding: 58px 0 78px; }
+.progress-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 30px 0 52px; }
+.progress-stat-card { min-width: 0; padding: 21px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.progress-stat-icon { width: 35px; height: 35px; display: grid; place-items: center; margin-bottom: 16px; border-radius: 11px; background: var(--mint); color: var(--green); font-size: 1.1rem; font-weight: 800; }
+.progress-stat-card p { margin: 0 0 7px; color: #68776d; font-size: .82rem; }
+.progress-stat-card > strong { display: block; color: var(--ink); font-family: "Manrope", sans-serif; font-size: 2rem; letter-spacing: -.04em; }
+.progress-stat-card > strong small { color: var(--muted); font-size: .95rem; }
+.progress-stat-card > small { color: #8a968e; font-size: .72rem; }
+.progress-history-section { margin-top: 35px; }
+.progress-history-list { display: grid; gap: 13px; }
+.progress-history-card { padding: 20px 22px; border: 1px solid var(--line); border-radius: 15px; background: #fff; }
+.progress-history-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.progress-history-top h3 { margin: 7px 0 0; font-size: 1.05rem; }
+.progress-history-top time { color: #87938b; font-size: .78rem; white-space: nowrap; }
+.progress-history-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+.progress-tag { padding: 7px 10px; border-radius: 8px; background: #f1f4f1; color: #627067; font-size: .76rem; font-weight: 600; }
+.progress-tag.positive { background: #e7f1eb; color: #286b58; }
+.progress-comment { margin: 14px 0 0; color: #65736a; font-size: .86rem; line-height: 1.65; }
+.progress-assessment-id { display: block; margin-top: 12px; color: #9aa49d; font-size: .7rem; }
+.progress-empty { padding: 38px 22px; border: 1px dashed #cfdcd1; border-radius: 16px; background: #fbfcfb; text-align: center; }
+.progress-empty > span { color: var(--green); font-size: 1.8rem; }
+.progress-empty h3 { margin: 10px 0 7px; font-size: 1.05rem; }
+.progress-empty p { max-width: 480px; margin: 0 auto; color: var(--muted); font-size: .86rem; line-height: 1.65; }
+.progress-disclaimer { margin-top: 35px; padding-top: 17px; border-top: 1px solid var(--line); color: #829087; font-size: .78rem; line-height: 1.65; }
+@media (max-width: 850px) { .progress-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .progress-wrap { padding-top: 38px; } .progress-summary-grid { gap: 10px; margin-bottom: 38px; } .progress-stat-card { padding: 16px; } .progress-stat-card > strong { font-size: 1.7rem; } .progress-history-card { padding: 17px; } .progress-history-top { flex-direction: column; } }
+
+
+
+/* Quick Reset */
+.quick-reset-wrap { width: min(820px, calc(100% - 40px)); margin: 0 auto; padding: 54px 0 72px; }
+.quick-reset-heading { max-width: 680px; margin: 0 auto 30px; text-align: center; }
+.quick-reset-heading h1 { margin: 10px 0; font-size: clamp(2.2rem, 5vw, 3.3rem); letter-spacing: -.05em; }
+.quick-reset-heading p { line-height: 1.7; }
+.quick-step-track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 auto 24px; max-width: 700px; }
+.quick-step-dot { display: flex; align-items: center; gap: 8px; color: #9aa69e; font-size: .78rem; }
+.quick-step-dot > span { width: 29px; height: 29px; flex: 0 0 29px; display: grid; place-items: center; border: 1px solid #dce5dd; border-radius: 50%; background: white; font-weight: 700; }
+.quick-step-dot.active { color: var(--green); font-weight: 700; }
+.quick-step-dot.active > span { border-color: #9fc4aa; background: var(--mint); color: var(--green); }
+.quick-reset-card { padding: clamp(22px, 4vw, 36px); border: 1px solid var(--line); border-radius: 20px; background: white; box-shadow: 0 8px 28px rgba(35, 67, 48, .045); }
+.quick-reset-card h2 { margin: 10px 0 8px; font-size: clamp(1.4rem, 3vw, 1.9rem); letter-spacing: -.03em; }
+.quick-reset-card > .muted { line-height: 1.7; }
+.quick-mood-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; margin: 22px 0 28px; }
+.quick-mood-choice { min-height: 90px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 10px 5px; border: 1px solid #e3e9e3; border-radius: 12px; background: white; color: #59685f; font-size: .78rem; }
+.quick-mood-choice span { font-size: 1.6rem; }
+.quick-mood-choice.selected { border-color: #8db6a0; background: #f0f6f1; color: var(--green-dark); font-weight: 700; }
+.quick-stress-control { margin: 24px 0; padding: 18px; border-radius: 13px; background: #f7faf7; }
+.quick-stress-control > label { display: block; margin-bottom: 12px; color: #43534b; font-weight: 700; }
+.quick-stress-labels { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .76rem; }
+.quick-stress-labels strong { color: var(--green); font-size: 1rem; }
+.quick-stress-control input { width: 100%; margin-top: 14px; accent-color: var(--green); }
+.quick-reset-card > .primary-button { min-width: 190px; }
+.quick-exercise-card { text-align: center; }
+.breathing-stage { min-height: 250px; display: grid; place-items: center; margin: 10px 0 0; }
+.breathing-orb { width: 150px; height: 150px; display: grid; place-items: center; border: 1px solid #b9d7c3; border-radius: 50%; background: radial-gradient(circle, #f5fbf6 0%, #dceee1 72%); box-shadow: 0 0 0 15px #eaf4ec, 0 0 0 30px #f3f8f3; animation: gentle-breathe 8s ease-in-out infinite alternate; }
+.breathing-instruction { color: var(--green-dark); font-family: "Manrope", sans-serif; font-size: 1.05rem; font-weight: 700; line-height: 1.4; }
+@keyframes gentle-breathe { from { transform: scale(.78); } to { transform: scale(1.08); } }
+.quick-timer { margin: 4px 0; color: var(--green); font-family: "Manrope", sans-serif; font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.quick-timer-note { font-size: .84rem; }
+.quick-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.quick-sense-list { display: grid; gap: 10px; margin: 22px 0; }
+.quick-sense-item { display: flex; align-items: flex-start; gap: 12px; padding: 15px; border: 1px solid #e4ebe5; border-radius: 12px; cursor: pointer; }
+.quick-sense-item.checked { border-color: #a7c9b1; background: #f3f8f3; }
+.quick-sense-item input { margin-top: 4px; accent-color: var(--green); }
+.quick-sense-item span { display: grid; gap: 4px; }
+.quick-sense-item strong { color: #34483c; font-size: .9rem; }
+.quick-sense-item small { color: var(--muted); line-height: 1.5; }
+.quick-complete-card { text-align: center; }
+.quick-complete-icon { width: 54px; height: 54px; display: grid; place-items: center; margin: 0 auto 15px; border-radius: 50%; background: var(--mint); color: var(--green); font-size: 1.7rem; font-weight: 800; }
+.quick-comparison { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; max-width: 520px; margin: 24px auto; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #f9fbf9; }
+.quick-comparison > div:not(.quick-comparison-arrow) { display: grid; gap: 6px; }
+.quick-comparison small, .quick-comparison span { color: var(--muted); font-size: .8rem; }
+.quick-comparison strong { color: var(--green-dark); }
+.quick-comparison-arrow { color: var(--green); font-size: 1.3rem; }
+.quick-result-note { color: #536159; line-height: 1.65; }
+.quick-reset-disclaimer { margin: 22px auto 0; max-width: 680px; color: var(--muted); font-size: .78rem; line-height: 1.65; text-align: center; }
+@media (max-width: 600px) {
+  .quick-reset-wrap { padding-top: 34px; }
+  .quick-step-track { gap: 4px; }
+  .quick-step-dot { flex-direction: column; gap: 4px; text-align: center; font-size: .68rem; }
+  .quick-mood-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .quick-mood-choice { min-height: 78px; }
+  .quick-actions { flex-direction: column; }
+  .quick-actions button { width: 100%; }
+}
+
