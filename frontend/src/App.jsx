@@ -1,9 +1,10 @@
-﻿import LandingPage from "./LandingPage";
-import { useEffect, useMemo, useState } from "react";
+import LandingPage from "./LandingPage";
+import { useEffect, useMemo, useRef, useState } from "react";
 import questionnaire from "./data/questionnaire.json";
 import "./App.css";
 import "./Journal.css";
 import "./YogaMedia.css";
+import "./GetHelpFacilities.css";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 const TOKEN_KEY = "neurotune_access_token";
@@ -195,7 +196,141 @@ function AuthScreen({ onAuthenticated, initialMode = "login", onBack, onShowHelp
   );
 }
 
+function distanceInKm(fromLat, fromLon, toLat, toLon) {
+  const toRadians = (value) => (value * Math.PI) / 180;
+  const earthRadiusKm = 6371;
+  const dLat = toRadians(toLat - fromLat);
+  const dLon = toRadians(toLon - fromLon);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRadians(fromLat)) *
+      Math.cos(toRadians(toLat)) *
+      Math.sin(dLon / 2) ** 2;
+  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function facilityAddress(tags = {}) {
+  const street = [tags["addr:housenumber"], tags["addr:street"]]
+    .filter(Boolean)
+    .join(" ");
+  return [
+    street,
+    tags["addr:suburb"],
+    tags["addr:city"] || tags["addr:town"] || tags["addr:village"],
+    tags["addr:state"],
+    tags["addr:postcode"],
+  ].filter(Boolean).join(", ") || tags["addr:full"] || "Address not listed in map data";
+}
+
 function GetHelpPage({ onBack }) {
+  const [facilities, setFacilities] = useState([]);
+  const [location, setLocation] = useState(null);
+  const [locationLabel, setLocationLabel] = useState("");
+  const [placeQuery, setPlaceQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [searched, setSearched] = useState(false);
+
+  async function searchFacilities(lat, lon, label) {
+    setBusy(true);
+    setError("");
+    setFacilities([]);
+    setLocation({ lat, lon });
+    setLocationLabel(label);
+    setSearched(true);
+
+    const overpassQuery = `[out:json][timeout:25];(nwr(around:10000,${lat},${lon})[amenity~"^(hospital|clinic|doctors)$"];nwr(around:10000,${lat},${lon})[healthcare~"^(hospital|clinic|doctor|psychotherapist|counselling)$"];);out center tags;`;
+
+    try {
+      const response = await fetch("https://overpass-api.de/api/interpreter", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: `data=${encodeURIComponent(overpassQuery)}`,
+      });
+      if (!response.ok) throw new Error("The nearby facility service is temporarily unavailable. Please try again later.");
+      const data = await response.json();
+      const unique = new Map();
+
+      (data.elements || []).forEach((item) => {
+        const itemLat = item.lat ?? item.center?.lat;
+        const itemLon = item.lon ?? item.center?.lon;
+        if (!Number.isFinite(itemLat) || !Number.isFinite(itemLon)) return;
+        const tags = item.tags || {};
+        const name = tags.name || tags["name:en"];
+        if (!name) return;
+        const distance = distanceInKm(lat, lon, itemLat, itemLon);
+        const kind = tags.amenity || tags.healthcare || "Healthcare facility";
+        unique.set(`${item.type}-${item.id}`, {
+          id: `${item.type}-${item.id}`,
+          name,
+          kind: String(kind).replaceAll("_", " "),
+          address: facilityAddress(tags),
+          phone: tags.phone || tags["contact:phone"] || tags["contact:mobile"] || "",
+          website: tags.website || tags["contact:website"] || "",
+          lat: itemLat,
+          lon: itemLon,
+          distance,
+        });
+      });
+
+      const sorted = [...unique.values()].sort((a, b) => a.distance - b.distance);
+      setFacilities(sorted);
+      if (!sorted.length) {
+        setError("No named healthcare facilities were found in the 10 km map-data search. Try another location or a wider area.");
+      }
+    } catch (err) {
+      setError(err.message || "Could not load nearby facilities. Check your internet connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function findNearMe() {
+    setError("");
+    if (!navigator.geolocation) {
+      setError("This browser does not support location access. Search by city or PIN code instead.");
+      return;
+    }
+    setBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        await searchFacilities(latitude, longitude, "Your current location");
+      },
+      () => {
+        setBusy(false);
+        setError("Location permission was not granted or your location could not be detected. You can search by city or PIN code instead.");
+      },
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 }
+    );
+  }
+
+  async function searchByPlace(event) {
+    event.preventDefault();
+    const query = placeQuery.trim();
+    if (!query) {
+      setError("Enter a city, area or PIN code first.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q=${encodeURIComponent(query)}`;
+      const response = await fetch(url, { headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("Location search is temporarily unavailable. Please try again.");
+      const results = await response.json();
+      if (!results.length) throw new Error("We couldn't find that place in India. Check the spelling or try a nearby city or PIN code.");
+      await searchFacilities(Number(results[0].lat), Number(results[0].lon), results[0].display_name);
+    } catch (err) {
+      setBusy(false);
+      setError(err.message || "Could not find that location.");
+    }
+  }
+
+  const mapBounds = location
+    ? `${location.lon - 0.08},${location.lat - 0.06},${location.lon + 0.08},${location.lat + 0.06}`
+    : "";
+
   return (
     <div className="app-shell get-help-page">
       <header className="topbar">
@@ -209,7 +344,7 @@ function GetHelpPage({ onBack }) {
         <p className="eyebrow">SUPPORT THAT IS AVAILABLE ACROSS INDIA</p>
         <h1>You don't have to handle everything alone.</h1>
         <p className="muted results-intro">
-          If you need support, these national services are a starting point. You can use this page without signing in.
+          National support services and nearby in-person care options. You can use this page without signing in.
         </p>
 
         <section className="help-emergency-card" aria-labelledby="emergency-title">
@@ -234,10 +369,75 @@ function GetHelpPage({ onBack }) {
           </div>
         </section>
 
+        <section className="help-nearby-section" aria-labelledby="nearby-title">
+          <div className="help-nearby-heading">
+            <div>
+              <span className="help-kicker">IN-PERSON CARE</span>
+              <h2 id="nearby-title">Find healthcare facilities near you</h2>
+              <p>Search nearby hospitals, clinics, doctors and mental-health services.</p>
+            </div>
+            <span className="help-nearby-symbol" aria-hidden="true">⌖</span>
+          </div>
+
+          <div className="help-location-actions">
+            <button type="button" className="help-location-button" onClick={findNearMe} disabled={busy}>
+              {busy ? "Searching…" : "◎ Find near me"}
+            </button>
+            <span className="help-or-label">or search manually</span>
+            <form className="help-place-form" onSubmit={searchByPlace}>
+              <input
+                type="text"
+                value={placeQuery}
+                onChange={(event) => setPlaceQuery(event.target.value)}
+                placeholder="Enter city, area or PIN code"
+                aria-label="City, area or PIN code"
+              />
+              <button type="submit" disabled={busy}>Search</button>
+            </form>
+          </div>
+
+          <p className="help-location-privacy">Your GPS location is used only for this search and is not saved in your NeuroTune account. If you choose GPS, your coordinates are sent to OpenStreetMap services to find facilities.</p>
+          {error && <p className="help-search-message" role="status">{error}</p>}
+          {location && <p className="help-results-caption">Showing map-listed facilities within 10 km of: <strong>{locationLabel}</strong></p>}
+
+          {location && (
+            <div className="help-map-wrap">
+              <iframe
+                title="Map of the searched area"
+                src={`https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(mapBounds)}&layer=mapnik&marker=${location.lat}%2C${location.lon}`}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+              />
+              <a href={`https://www.openstreetmap.org/?mlat=${location.lat}&mlon=${location.lon}#map=14/${location.lat}/${location.lon}`} target="_blank" rel="noreferrer">Open larger map ↗</a>
+            </div>
+          )}
+
+          {busy && <div className="help-search-loading" role="status">Searching map data for nearby healthcare facilities…</div>}
+          {!busy && searched && facilities.length > 0 && (
+            <div className="help-facility-results">
+              <div className="help-facility-results-head"><h3>Nearby facilities</h3><span>{facilities.length} found</span></div>
+              {facilities.map((facility) => (
+                <article className="help-facility-card" key={facility.id}>
+                  <div className="help-facility-card-top">
+                    <div><span className="help-facility-type">{facility.kind}</span><h4>{facility.name}</h4></div>
+                    <strong className="help-facility-distance">{facility.distance < 1 ? `${Math.round(facility.distance * 1000)} m` : `${facility.distance.toFixed(1)} km`}</strong>
+                  </div>
+                  <p className="help-facility-address">⌖ {facility.address}</p>
+                  <div className="help-facility-actions">
+                    {facility.phone ? <a href={`tel:${facility.phone.replace(/[^+\d]/g, "")}`}>☎ {facility.phone}</a> : <span className="help-no-phone">Phone number not listed</span>}
+                    <a href={`https://www.google.com/maps/dir/?api=1&destination=${facility.lat},${facility.lon}`} target="_blank" rel="noreferrer">Get directions ↗</a>
+                    {facility.website && <a href={facility.website.startsWith("http") ? facility.website : `https://${facility.website}`} target="_blank" rel="noreferrer">Website ↗</a>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
         <section className="help-guidance-card">
           <h2>Looking for in-person professional care?</h2>
           <p>You can visit the psychiatry or mental-health outpatient department at a government medical college or hospital. If the situation is urgent, go directly to the nearest hospital emergency department. For immediate danger, call 112.</p>
-          <p className="help-small-note">NeuroTune does not verify individual doctors, clinics, hospital availability, or appointment slots. Please confirm details directly with the healthcare facility.</p>
+          <p className="help-small-note">Facility listings come from OpenStreetMap community data. They may be incomplete or out of date; call the facility to confirm its services, phone number, hours and availability before travelling.</p>
         </section>
 
         <div className="help-disclaimer" role="note">
@@ -463,16 +663,16 @@ function RecommendationCards({ items, mandatory = false }) {
 
 
 const YOGA_MEDIA = {
-  SESSION_GENTLE_UNWIND_10: {
-    videoId: "6bq2uUN-oSY",
-    videoTitle: "10 Minute Morning Yoga Stretch | Gentle Yoga Practice All Levels",
-    videoUrl: "https://www.youtube.com/watch?v=6bq2uUN-oSY",
-  },
-  SESSION_EVENING_REST_15: {
-    videoId: "OfU56KeDnrY",
-    videoTitle: "15-Min Gentle Cool Down Yoga | Full Body Relaxation & Stress Relief",
-    videoUrl: "https://www.youtube.com/watch?v=OfU56KeDnrY",
-  },
+  POSE_BALASANA: { image: "balasana.jpg", videoTitle: "Balasana (Child's Pose) — gentle demonstration", videoUrl: "https://www.youtube.com/results?search_query=Balasana+Child%27s+Pose+beginner+demonstration" },
+  POSE_TADASANA: { image: "tadasana.jpg", videoTitle: "Tadasana (Mountain Pose) — alignment demonstration", videoUrl: "https://www.youtube.com/results?search_query=Tadasana+Mountain+Pose+beginner+demonstration" },
+  POSE_SEATED_SIDE_STRETCH: { image: "seated-side-stretch.jpg", videoTitle: "Seated side stretch — gentle chair demonstration", videoUrl: "https://www.youtube.com/results?search_query=gentle+seated+side+stretch+chair+yoga+demonstration" },
+  POSE_VIPARITA_LEGS_WALL: { image: "legs-up-chair.jpg", videoTitle: "Supported legs-up rest — chair variation", videoUrl: "https://www.youtube.com/results?search_query=supported+legs+on+chair+restorative+yoga+demonstration" },
+  BREATH_NATURAL_AWARENESS: { image: "natural-breath.jpg", videoTitle: "Natural breath awareness — guided practice", videoUrl: "https://www.youtube.com/results?search_query=natural+breath+awareness+beginner+guided+practice" },
+  BREATH_GENTLE_COUNT: { image: "counted-exhalation.jpg", videoTitle: "Gentle counted exhalation — no breath holds", videoUrl: "https://www.youtube.com/results?search_query=gentle+counted+exhalation+breathing+practice+no+breath+holds" },
+  SESSION_STUDY_RESET_5: { image: "study-reset.jpg", videoTitle: "5-minute gentle study break stretch", videoUrl: "https://www.youtube.com/results?search_query=5+minute+gentle+seated+standing+study+break+yoga" },
+  SESSION_GENTLE_UNWIND_10: { image: "gentle-unwind.jpg", videoId: "6bq2uUN-oSY", videoTitle: "10 Minute Morning Yoga Stretch | Gentle Yoga Practice All Levels", videoUrl: "https://www.youtube.com/watch?v=6bq2uUN-oSY" },
+  SESSION_EVENING_REST_15: { image: "evening-rest.jpg", videoId: "OfU56KeDnrY", videoTitle: "15-Min Gentle Cool Down Yoga | Full Body Relaxation & Stress Relief", videoUrl: "https://www.youtube.com/watch?v=OfU56KeDnrY" },
+  SESSION_MINDFUL_MOVEMENT_10: { image: "mindful-movement.jpg", videoTitle: "10-minute mindful gentle movement sequence", videoUrl: "https://www.youtube.com/results?search_query=10+minute+mindful+gentle+yoga+movement+beginner" },
 };
 
 function YogaActivityIllustration({ kind }) {
@@ -546,18 +746,20 @@ function YogaRecommendations({ token, assessmentId }) {
         {data.recommendations.map((item) => (
           <article className={`yoga-card yoga-card-${item.kind || "activity"}`} key={item.activity_id}>
             <div className="yoga-card-art">
-              {YOGA_MEDIA[item.activity_id]?.videoId ? (
-                <img
-                  className="yoga-card-thumbnail"
-                  src={`https://img.youtube.com/vi/${YOGA_MEDIA[item.activity_id].videoId}/hqdefault.jpg`}
-                  alt={`Video preview for ${item.name}`}
-                  loading="lazy"
-                  onError={(event) => { event.currentTarget.style.display = "none"; }}
-                />
-              ) : (
+              <img
+                className="yoga-card-thumbnail"
+                src={`/yoga/${YOGA_MEDIA[item.activity_id]?.image || "balasana.jpg"}`}
+                alt={`Illustration demonstrating ${item.name}`}
+                loading="lazy"
+                onError={(event) => {
+                  event.currentTarget.style.display = "none";
+                  const fallback = event.currentTarget.nextElementSibling;
+                  if (fallback) fallback.style.display = "block";
+                }}
+              />
+              <div className="yoga-image-fallback" style={{ display: "none" }}>
                 <YogaActivityIllustration kind={item.kind} />
-              )}
-              <span className="yoga-art-label">{item.kind === "pose" ? "MOVE GENTLY" : item.kind === "session" ? "TAKE A MOMENT" : "BREATHE EASY"}</span>
+              </div>
             </div>
             <div className="yoga-card-content">
               <div className="yoga-card-meta">
@@ -1327,6 +1529,154 @@ function MoodInsights({ entries }) {
   );
 }
 
+function FacialExpressionCheckIn({ onClose }) {
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
+  const humanRef = useRef(null);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [loadingModel, setLoadingModel] = useState(false);
+  const [analysing, setAnalysing] = useState(false);
+  const [estimate, setEstimate] = useState(null);
+  const [cameraError, setCameraError] = useState("");
+
+  function stopCamera() {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraReady(false);
+  }
+
+  useEffect(() => () => {
+    if (streamRef.current) streamRef.current.getTracks().forEach((track) => track.stop());
+  }, []);
+
+  // The video element is rendered only after cameraReady becomes true.
+  // Attach the stream after that render; attaching it earlier silently fails.
+  useEffect(() => {
+    if (!cameraReady || !videoRef.current || !streamRef.current) return;
+    const video = videoRef.current;
+    video.srcObject = streamRef.current;
+    video.play().catch((err) => {
+      setCameraError(err?.message || "The camera preview could not start. Check browser camera permission and try again.");
+      setCameraReady(false);
+    });
+  }, [cameraReady]);
+
+  async function startCamera() {
+    setCameraError("");
+    setEstimate(null);
+    setLoadingModel(true);
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Camera access requires HTTPS or localhost and a supported browser.");
+      }
+      const HumanModule = await import("@vladmandic/human");
+      const Human = HumanModule.default || HumanModule.Human || HumanModule;
+      if (!humanRef.current) {
+        humanRef.current = new Human({
+          backend: "webgl",
+          modelBasePath: "https://vladmandic.github.io/human-models/models/",
+          face: {
+            enabled: true,
+            detector: { enabled: true, maxDetected: 1, rotation: false },
+            mesh: { enabled: false },
+            iris: { enabled: false },
+            description: { enabled: false },
+            emotion: { enabled: true, minConfidence: 0.01 },
+            antispoof: { enabled: false },
+            liveness: { enabled: false },
+          },
+          body: { enabled: false },
+          hand: { enabled: false },
+          object: { enabled: false },
+        });
+        await humanRef.current.load();
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+      });
+      streamRef.current = stream;
+      // The video node mounts when cameraReady changes; the effect above
+      // attaches the stream once the node exists.
+      setCameraReady(true);
+    } catch (err) {
+      stopCamera();
+      setCameraError(err?.message || "Unable to start the camera or load the expression model.");
+    } finally {
+      setLoadingModel(false);
+    }
+  }
+
+  async function analyseExpression() {
+    if (!videoRef.current || !humanRef.current) return;
+    setAnalysing(true);
+    setCameraError("");
+    setEstimate(null);
+    try {
+      const result = await humanRef.current.detect(videoRef.current);
+      const face = result?.face?.[0];
+      const ranked = [...(face?.emotion || [])].sort((a, b) => b.score - a.score);
+      if (!ranked.length) {
+        setCameraError("No clear face or expression estimate was found. Try better lighting and face the camera directly.");
+        return;
+      }
+      setEstimate({ label: ranked[0].emotion, score: ranked[0].score });
+    } catch (err) {
+      setCameraError(err?.message || "The expression estimate could not be completed. Please try again.");
+    } finally {
+      setAnalysing(false);
+    }
+  }
+
+  function closePanel() {
+    stopCamera();
+    onClose();
+  }
+
+  const expressionLabels = {
+    happy: "Happy expression", sad: "Sad expression", angry: "Angry expression",
+    disgust: "Disgust expression", fear: "Fearful expression", surprise: "Surprised expression",
+    neutral: "Neutral expression",
+  };
+
+  return (
+    <section className="journal-expression-panel" aria-label="AI facial expression estimate">
+      <div className="journal-expression-heading">
+        <div><span className="section-kicker">OPTIONAL AI CHECK-IN</span><h3>Facial-expression estimate</h3></div>
+        <button type="button" className="text-button" onClick={closePanel}>Close</button>
+      </div>
+      <p className="muted">The model estimates visible facial patterns, not your real feelings. Your camera image is processed in this browser and is not sent to NeuroTune or saved.</p>
+      {!cameraReady ? (
+        <button type="button" className="secondary-button" onClick={startCamera} disabled={loadingModel}>
+          {loadingModel ? "Loading AI model and camera..." : "Allow camera and start"}
+        </button>
+      ) : (
+        <>
+          <video ref={videoRef} className="journal-expression-video" autoPlay muted playsInline />
+          <div className="journal-expression-actions">
+            <button type="button" className="primary-button" onClick={analyseExpression} disabled={analysing}>
+              {analysing ? "Analysing..." : "Estimate expression"}
+            </button>
+            <button type="button" className="secondary-button" onClick={stopCamera}>Turn camera off</button>
+          </div>
+        </>
+      )}
+      {estimate && (
+        <div className="journal-expression-result" role="status">
+          <strong>{expressionLabels[estimate.label] || estimate.label}</strong>
+          <span>Model score: {Math.round(estimate.score * 100)}%</span>
+          <p>This score reflects the model's classification, not how accurately it knows your feelings. Choose your journal mood yourself below.</p>
+        </div>
+      )}
+      {cameraError && <p className="error-message" role="alert">{cameraError}</p>}
+      <p className="journal-expression-note">You can skip this at any time. The estimate is not saved to your journal.</p>
+    </section>
+  );
+}
+
 function JournalPage({ token, onBack, onLogout, onShowProgress, onShowQuickReset }) {
   const [mood, setMood] = useState("");
   const [note, setNote] = useState("");
@@ -1336,6 +1686,7 @@ function JournalPage({ token, onBack, onLogout, onShowProgress, onShowQuickReset
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [showExpressionCheckIn, setShowExpressionCheckIn] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -1405,6 +1756,13 @@ function JournalPage({ token, onBack, onLogout, onShowProgress, onShowQuickReset
             <div><span className="section-kicker">TODAY’S CHECK-IN</span><h2>How are you feeling today?</h2></div>
             <span className="journal-date">{new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}</span>
           </div>
+          <div className="journal-expression-launch">
+            <button type="button" className="secondary-button" onClick={() => setShowExpressionCheckIn((value) => !value)}>
+              {showExpressionCheckIn ? "Hide AI expression check-in" : "✨ Analyse facial expression (optional)"}
+            </button>
+            <span>Uses your camera only after you give permission.</span>
+          </div>
+          {showExpressionCheckIn && <FacialExpressionCheckIn onClose={() => setShowExpressionCheckIn(false)} />}
           {loading ? <p className="muted">Loading your journal...</p> : (
             <form onSubmit={saveEntry}>
               <div className="journal-mood-options" role="group" aria-label="Choose your mood">
