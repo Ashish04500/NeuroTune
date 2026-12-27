@@ -1,4 +1,4 @@
-"""Distance-based DEAM music recommendation engine with optional diversity."""
+"""Distance-based music recommendation engine with optional diversity."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ from ml.music_emotion.recommendation_config import MusicRecommendationConfig
 RECOMMENDATION_ENGINE_VERSION = "1.0.0"
 
 RECOMMENDATION_LIMITATIONS: list[str] = [
-    "DEAM predictions reflect perceived emotional characteristics (valence/arousal) of music excerpts, not a listener's internal emotional state.",
-    "DEAM provides song IDs only; track titles, artists, genres, and playable audio streams are not included.",
+    "Predicted valence and arousal reflect perceived emotional characteristics of music tracks, not a listener's internal emotional state.",
+    "Core ranking operates on track IDs and emotion coordinates from the configured catalogue; metadata and audio playback depend on catalogue enrichment.",
     "This engine does not diagnose mental-health conditions or promise therapeutic or clinical outcomes.",
 ]
 
@@ -91,14 +91,14 @@ def _build_explanation(
 ) -> str:
     if mode == "shift" and current_v is not None and current_a is not None:
         return (
-            f"DEAM Song #{song_id} has predicted valence {pred_v:+.2f} and arousal {pred_a:+.2f}, "
+            f"Track #{song_id} has predicted valence {pred_v:+.2f} and arousal {pred_a:+.2f}, "
             f"aligning with your requested shift from ({current_v:+.2f}, {current_a:+.2f}) "
             f"toward ({target_v:+.2f}, {target_a:+.2f}) "
             f"(distance {combined_distance:.3f}, relevance {relevance_score:.3f})."
         )
     prefix = "requested shift target" if mode == "shift" else "target profile"
     return (
-        f"DEAM Song #{song_id} has predicted valence {pred_v:+.2f} and arousal {pred_a:+.2f}, "
+        f"Track #{song_id} has predicted valence {pred_v:+.2f} and arousal {pred_a:+.2f}, "
         f"close to your {prefix} ({target_v:+.2f}, {target_a:+.2f}) "
         f"(distance {combined_distance:.3f}, relevance {relevance_score:.3f})."
     )
@@ -118,7 +118,7 @@ def recommend_music(
     catalog_df: pd.DataFrame | None = None,
     catalog_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Recommend DEAM song IDs by distance to an explicit normalized valence/arousal target."""
+    """Recommend catalogue song IDs by distance to an explicit normalized valence/arousal target."""
     tv = validate_target_coordinate(target_valence, "target_valence")
     ta = validate_target_coordinate(target_arousal, "target_arousal")
     validated_mode = validate_mode(mode)
@@ -205,7 +205,7 @@ def recommend_music(
             {
                 "rank": rank,
                 "song_id": sid,
-                "label": f"DEAM Song #{sid}",
+                "label": f"Track #{sid}",
                 "predicted_valence": round(pv, 4),
                 "predicted_arousal": round(pa, 4),
                 "valence_distance": round(vd, 4),
@@ -244,7 +244,7 @@ def recommend_music(
 
 def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Generate DEAM-based music recommendations for a target valence/arousal."
+        description="Generate music recommendations for a target valence/arousal."
     )
     parser.add_argument("--target-valence", type=float, required=True)
     parser.add_argument("--target-arousal", type=float, required=True)

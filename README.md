@@ -54,6 +54,7 @@ NeuroTune is an educational emotional well-being project, not a medical diagnost
   - `NEUROTUNE_MUSIC_CATALOG_PATH`: Path to `curated_music_catalog.csv`
   - `NEUROTUNE_AUDIO_DIR`: Path to the local curated audio directory
 - **Frontend integration**: `Phase5MusicRecommendations.jsx` extends the `Results` view, collects user-selected valence/arousal preferences, fetches recommendations, and plays audio via authenticated `fetch` -> `Blob` -> `URL.createObjectURL` with cleanup on track switch, logout, or safety suspension.
+- **Offline ML vs. online ranking**: Offline DEAM regression models (`ml/music_emotion/train.py`) estimate track valence/arousal offline; online API ranking (`ml/music_emotion/recommend.py`) scores precomputed catalogue coordinates using weighted Manhattan distance and optional greedy MMR diversity (`match` and `shift` modes currently share identical ranking logic).
 - **Safety & prototype limitations**:
   - Assessments without explicit server-side `music_recommendations_allowed: true` (as well as `urgent_support` or `routine_activities_suspended: true`) remain fail-closed (`safety_suspended`).
   - User-selected valence/arousal coordinates reflect music preferences, not clinical diagnoses or inferred emotional states.

@@ -9,6 +9,7 @@ import pytest
 
 from ml.music_emotion.curated_catalog import (
     AUDIO_DIR_ENV_VAR,
+    MUSIC_CATALOG_ENV_VAR,
     CuratedCatalogError,
     build_curated_catalog_from_sdd,
     load_curated_catalog,
@@ -181,3 +182,34 @@ def test_audio_dir_env_override_traversal_and_missing_files(
             audio_dir=explicit_dir,
             strict=True,
         )
+
+
+def test_catalog_path_env_override_and_precedence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    preds_path, man_path = _write_synthetic_sdd_sources(tmp_path)
+    env_csv = tmp_path / "env catalog.csv"
+    explicit_csv = tmp_path / "explicit_catalog.csv"
+
+    env_df = build_curated_catalog_from_sdd(
+        predictions_path=preds_path,
+        manifest_path=man_path,
+        output_path=env_csv,
+    )
+    explicit_df = env_df.iloc[[0]].copy()
+    explicit_df.to_csv(explicit_csv, index=False)
+
+    # 1. Environment variable override selects temporary catalogue
+    monkeypatch.setenv(MUSIC_CATALOG_ENV_VAR, str(env_csv))
+    loaded_env = load_curated_catalog()
+    assert list(loaded_env["track_id"]) == [10, 20]
+
+    # 2. Explicit argument takes precedence over environment variable
+    loaded_explicit = load_curated_catalog(explicit_csv)
+    assert list(loaded_explicit["track_id"]) == [10]
+
+    # 3. Missing configured catalogue raises FileNotFoundError (no silent fallback)
+    missing_csv = tmp_path / "does_not_exist.csv"
+    monkeypatch.setenv(MUSIC_CATALOG_ENV_VAR, str(missing_csv))
+    with pytest.raises(FileNotFoundError, match="Curated music catalog not found"):
+        load_curated_catalog()

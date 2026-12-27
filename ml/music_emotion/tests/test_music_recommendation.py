@@ -149,7 +149,10 @@ def test_match_shift_deterministic_topn_and_no_duplicates() -> None:
     rec_ids = [r["song_id"] for r in match_res["recommendations"]]
     assert rec_ids == [10, 30, 40]
     assert len(rec_ids) == len(set(rec_ids)) == 3
-    assert match_res["recommendations"][0]["label"] == "DEAM Song #10"
+    assert match_res["recommendations"][0]["label"] == "Track #10"
+    assert "DEAM" not in match_res["recommendations"][0]["explanation"]
+    assert match_res["limitations"]
+    assert all("DEAM" not in lim for lim in match_res["limitations"])
 
     shift_res = recommend_music(
         target_valence=-0.5,
