@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import joblib
@@ -242,4 +243,173 @@ def test_feedback_validation_and_storage(tmp_path: Path) -> None:
             },
             feedback_path=cfg.feedback_path,
             catalog_path=cfg.catalog_path,
+        )
+
+
+def test_shift_mode_direction_aware_and_differs_from_match() -> None:
+    """Tests A, B, C: Match preserves baseline; shift favors forward over perpendicular/opposite."""
+    # C = (-0.2, 0.0), T = (0.2, 0.0) -> D = (+0.4, 0.0)
+    # Track 10: at (0.3, 0.0) -> forward along D, dist=0.05
+    # Track 20: at (0.1, 0.1) -> closer/equal Manhattan dist=0.10? Wait:
+    #   Track 10: |0.3-0.2|*0.5 + |0-0|*0.5 = 0.05 (target_rel=0.975), dir_cos=+1.0 (dir=1.0)
+    #   Track 20: |0.2-0.2|*0.5 + |0.15-0|*0.5 = 0.075? Better: equidistant from T!
+    #   Track 20: at (0.2, 0.2) -> dist=0.10 (target_rel=0.95), P=(0.4, 0.2), cos=0.894
+    #   Track 30: at (0.0, 0.0) -> dist=0.10 (target_rel=0.95), P=(0.2, 0.0), cos=+1.0
+    #   Track 40: at (-0.6, 0.0) -> opposite direction, P=(-0.4, 0.0), cos=-1.0
+    #   Track 50: at (0.2, 0.3) -> dist=0.15 (target_rel=0.925), P=(0.4, 0.3), cos=0.8
+    #   Track 60: at (0.4, 0.0) -> dist=0.10 (target_rel=0.95), P=(0.6, 0.0), cos=+1.0
+    # Compare Track 25 at (0.2, 0.12) [dist=0.06, cos=0.958] vs Track 35 at (0.36, 0.0) [dist=0.08, cos=+1.0]:
+    #   Match: Track 25 (dist=0.06) beats Track 35 (dist=0.08)
+    #   Shift: Track 25: 0.65*0.97 + 0.35*0.9789 = 0.9731; Track 35: 0.65*0.96 + 0.35*1.0 = 0.9740 -> Track 35 beats Track 25!
+    cat = pd.DataFrame(
+        {
+            "song_id": [25, 35, 40],
+            "predicted_valence": [0.20, 0.36, -0.60],
+            "predicted_arousal": [0.12, 0.00, 0.00],
+        }
+    )
+
+    match_res = recommend_music(
+        target_valence=0.20,
+        target_arousal=0.00,
+        current_valence=-0.20,
+        current_arousal=0.00,
+        mode="match",
+        top_n=3,
+        catalog_df=cat,
+    )
+    shift_res = recommend_music(
+        target_valence=0.20,
+        target_arousal=0.00,
+        current_valence=-0.20,
+        current_arousal=0.00,
+        mode="shift",
+        top_n=3,
+        catalog_df=cat,
+    )
+
+    assert [r["song_id"] for r in match_res["recommendations"]] == [25, 35, 40]
+    assert [r["song_id"] for r in shift_res["recommendations"]] == [35, 25, 40]
+    assert shift_res["recommendations"][0]["relevance_score"] > shift_res["recommendations"][2]["relevance_score"]
+
+
+def test_shift_mode_zero_transition_zero_candidate_and_missing_current() -> None:
+    """Tests D, E, F: Zero transition, zero candidate vector, and missing current coordinates."""
+    cat = pd.DataFrame(
+        {
+            "song_id": [1, 2, 3],
+            "predicted_valence": [-0.2, 0.2, 0.6],
+            "predicted_arousal": [0.0, 0.0, 0.0],
+        }
+    )
+
+    # Test D: current == target -> deterministic target-based fallback
+    zero_trans = recommend_music(
+        target_valence=0.2,
+        target_arousal=0.0,
+        current_valence=0.2,
+        current_arousal=0.0,
+        mode="shift",
+        top_n=3,
+        catalog_df=cat,
+    )
+    match_same = recommend_music(
+        target_valence=0.2,
+        target_arousal=0.0,
+        mode="match",
+        top_n=3,
+        catalog_df=cat,
+    )
+    assert [r["song_id"] for r in zero_trans["recommendations"]] == [
+        r["song_id"] for r in match_same["recommendations"]
+    ]
+    assert "identical" in zero_trans["recommendations"][0]["explanation"]
+
+    # Test E: track #1 located exactly at current (-0.2, 0.0) -> finite, neutral dir_score=0.5
+    zero_cand = recommend_music(
+        target_valence=0.2,
+        target_arousal=0.0,
+        current_valence=-0.2,
+        current_arousal=0.0,
+        mode="shift",
+        top_n=3,
+        catalog_df=cat,
+    )
+    by_id = {r["song_id"]: r for r in zero_cand["recommendations"]}
+    assert math.isfinite(by_id[1]["relevance_score"])
+    assert 0.0 <= by_id[1]["relevance_score"] <= 1.0
+    assert by_id[2]["relevance_score"] == 1.0
+
+    # Test F: missing current coordinates -> backward-compatible fallback + clear explanation
+    missing_cur = recommend_music(
+        target_valence=0.2,
+        target_arousal=0.0,
+        mode="shift",
+        top_n=3,
+        catalog_df=cat,
+    )
+    assert missing_cur["current_profile"] is None
+    assert [r["song_id"] for r in missing_cur["recommendations"]] == [
+        r["song_id"] for r in match_same["recommendations"]
+    ]
+    assert "current coordinates not provided" in missing_cur["recommendations"][0]["explanation"]
+
+
+def test_shift_mode_boundaries_determinism_diversity_and_contract() -> None:
+    """Tests G, H, I, J, K: Boundaries, tie-breaking, MMR diversity, top_n, and contract."""
+    cat = pd.DataFrame(
+        {
+            "song_id": [40, 10, 20, 30],
+            "predicted_valence": [-1.0, 1.0, 1.0, -1.0],
+            "predicted_arousal": [-1.0, 1.0, 0.99, 1.0],
+        }
+    )
+
+    for div in (0.0, 0.5, 1.0):
+        r1 = recommend_music(
+            target_valence=1.0,
+            target_arousal=1.0,
+            current_valence=-1.0,
+            current_arousal=-1.0,
+            mode="shift",
+            top_n=4,
+            diversity_strength=div,
+            catalog_df=cat,
+        )
+        r2 = recommend_music(
+            target_valence=1.0,
+            target_arousal=1.0,
+            current_valence=-1.0,
+            current_arousal=-1.0,
+            mode="shift",
+            top_n=4,
+            diversity_strength=div,
+            catalog_df=cat,
+        )
+        assert r1 == r2
+        ids = [item["song_id"] for item in r1["recommendations"]]
+        assert len(ids) == len(set(ids)) == 4
+        for item in r1["recommendations"]:
+            assert 0.0 <= item["relevance_score"] <= 1.0
+            assert item["label"].startswith("Track #")
+            assert "DEAM" not in item["explanation"]
+
+    # Top-N = 1 and invalid top_n > catalog_size
+    one = recommend_music(
+        target_valence=1.0,
+        target_arousal=1.0,
+        current_valence=-1.0,
+        current_arousal=-1.0,
+        mode="shift",
+        top_n=1,
+        catalog_df=cat,
+    )
+    assert len(one["recommendations"]) == 1
+    with pytest.raises(ValueError, match="exceed catalogue size"):
+        recommend_music(
+            target_valence=1.0,
+            target_arousal=1.0,
+            mode="shift",
+            top_n=10,
+            catalog_df=cat,
         )

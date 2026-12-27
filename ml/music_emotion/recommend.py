@@ -8,12 +8,15 @@ import math
 from pathlib import Path
 from typing import Any, Sequence
 
+import numpy as np
 import pandas as pd
 
 from ml.music_emotion.catalog import load_music_catalog
 from ml.music_emotion.recommendation_config import MusicRecommendationConfig
 
 RECOMMENDATION_ENGINE_VERSION = "1.0.0"
+SHIFT_PROXIMITY_ALPHA = 0.65
+ZERO_VECTOR_TOL = 1e-12
 
 RECOMMENDATION_LIMITATIONS: list[str] = [
     "Predicted valence and arousal reflect perceived emotional characteristics of music tracks, not a listener's internal emotional state.",
@@ -76,6 +79,58 @@ def validate_diversity_strength(diversity_strength: float) -> float:
     return val
 
 
+def _compute_directional_alignment(
+    pred_valence: np.ndarray,
+    pred_arousal: np.ndarray,
+    *,
+    current_v: float,
+    current_a: float,
+    target_v: float,
+    target_a: float,
+    tol: float = ZERO_VECTOR_TOL,
+) -> tuple[np.ndarray, bool]:
+    """Compute normalized directional alignment in [0.0, 1.0] for shift mode.
+
+    Returns ``(direction_scores, has_nonzero_transition)``. When the requested
+    transition vector ``T - C`` has norm <= ``tol``, returns neutral ``0.5``
+    scores with ``has_nonzero_transition=False``. Candidates located at ``C``
+    (zero candidate displacement) receive a neutral ``0.5`` directional score.
+    """
+    dv = float(target_v - current_v)
+    da = float(target_a - current_a)
+    d_norm = math.hypot(dv, da)
+    if d_norm <= tol:
+        return np.full(len(pred_valence), 0.5, dtype=np.float64), False
+
+    pv = np.asarray(pred_valence, dtype=np.float64) - float(current_v)
+    pa = np.asarray(pred_arousal, dtype=np.float64) - float(current_a)
+    p_norm = np.hypot(pv, pa)
+
+    dot = dv * pv + da * pa
+    cosine = np.zeros(len(pv), dtype=np.float64)
+    nonzero_mask = p_norm > tol
+    cosine[nonzero_mask] = np.clip(
+        dot[nonzero_mask] / (d_norm * p_norm[nonzero_mask]),
+        -1.0,
+        1.0,
+    )
+    direction_score = np.clip((1.0 + cosine) / 2.0, 0.0, 1.0)
+    return direction_score, True
+
+
+def _compute_shift_relevance(
+    target_score: np.ndarray,
+    direction_score: np.ndarray,
+    *,
+    alpha: float = SHIFT_PROXIMITY_ALPHA,
+) -> np.ndarray:
+    """Blend target proximity and directional alignment in [0.0, 1.0]."""
+    blended = alpha * np.asarray(target_score, dtype=np.float64) + (
+        1.0 - alpha
+    ) * np.asarray(direction_score, dtype=np.float64)
+    return np.clip(blended, 0.0, 1.0)
+
+
 def _build_explanation(
     *,
     song_id: int,
@@ -88,18 +143,32 @@ def _build_explanation(
     relevance_score: float,
     current_v: float | None,
     current_a: float | None,
+    shift_direction_active: bool = False,
 ) -> str:
     if mode == "shift" and current_v is not None and current_a is not None:
+        if shift_direction_active:
+            return (
+                f"Track #{song_id} has predicted valence {pred_v:+.2f} and arousal {pred_a:+.2f}, "
+                f"aligning with your requested shift from ({current_v:+.2f}, {current_a:+.2f}) "
+                f"toward ({target_v:+.2f}, {target_a:+.2f}) "
+                f"(distance {combined_distance:.3f}, relevance {relevance_score:.3f})."
+            )
         return (
             f"Track #{song_id} has predicted valence {pred_v:+.2f} and arousal {pred_a:+.2f}, "
-            f"aligning with your requested shift from ({current_v:+.2f}, {current_a:+.2f}) "
-            f"toward ({target_v:+.2f}, {target_a:+.2f}) "
+            f"ranked by target proximity at ({target_v:+.2f}, {target_a:+.2f}) because "
+            f"current and target coordinates are identical "
             f"(distance {combined_distance:.3f}, relevance {relevance_score:.3f})."
         )
-    prefix = "requested shift target" if mode == "shift" else "target profile"
+    if mode == "shift":
+        return (
+            f"Track #{song_id} has predicted valence {pred_v:+.2f} and arousal {pred_a:+.2f}, "
+            f"close to your requested shift target ({target_v:+.2f}, {target_a:+.2f}) "
+            f"(directional ranking unavailable: explicit current coordinates not provided; "
+            f"distance {combined_distance:.3f}, relevance {relevance_score:.3f})."
+        )
     return (
         f"Track #{song_id} has predicted valence {pred_v:+.2f} and arousal {pred_a:+.2f}, "
-        f"close to your {prefix} ({target_v:+.2f}, {target_a:+.2f}) "
+        f"close to your target profile ({target_v:+.2f}, {target_a:+.2f}) "
         f"(distance {combined_distance:.3f}, relevance {relevance_score:.3f})."
     )
 
@@ -142,7 +211,28 @@ def recommend_music(
     df["valence_distance"] = (df["predicted_valence"] - tv).abs()
     df["arousal_distance"] = (df["predicted_arousal"] - ta).abs()
     df["emotional_distance"] = vw * df["valence_distance"] + aw * df["arousal_distance"]
-    df["relevance_score"] = (1.0 - (df["emotional_distance"] / 2.0)).clip(lower=0.0, upper=1.0)
+    target_score = (1.0 - (df["emotional_distance"] / 2.0)).clip(lower=0.0, upper=1.0)
+
+    shift_direction_active = False
+    if validated_mode == "shift" and cv is not None and ca is not None:
+        dir_score, has_nonzero_transition = _compute_directional_alignment(
+            df["predicted_valence"].to_numpy(dtype=np.float64),
+            df["predicted_arousal"].to_numpy(dtype=np.float64),
+            current_v=cv,
+            current_a=ca,
+            target_v=tv,
+            target_a=ta,
+        )
+        if has_nonzero_transition:
+            shift_direction_active = True
+            df["relevance_score"] = _compute_shift_relevance(
+                target_score.to_numpy(dtype=np.float64),
+                dir_score,
+            )
+        else:
+            df["relevance_score"] = target_score
+    else:
+        df["relevance_score"] = target_score
 
     # Deterministic baseline ordering: highest relevance, lowest distance, lowest song_id
     candidates = (
@@ -223,6 +313,7 @@ def recommend_music(
                     relevance_score=rel,
                     current_v=cv,
                     current_a=ca,
+                    shift_direction_active=shift_direction_active,
                 ),
             }
         )

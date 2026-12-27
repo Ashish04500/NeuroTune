@@ -55,24 +55,29 @@ Backend: Authenticated audio streaming (backend/main.py)
 ---
 
 ## 5. Recommendation Algorithm (`recommend.py`)
-Given normalized target $(v_t, a_t) \in [-1, 1]^2$, weights $w_v, w_a \ge 0$ ($w_v + w_a = 1$), and diversity strength $\lambda \in [0, 1]$:
+Given normalized target $T = (v_t, a_t) \in [-1, 1]^2$, weights $w_v, w_a \ge 0$ ($w_v + w_a = 1$), and diversity strength $\lambda \in [0, 1]$:
 - **Weighted Manhattan distance**: $d = w_v |\hat{v} - v_t| + w_a |\hat{a} - a_t| \in [0, 2]$
-- **Relevance score**: $r = \operatorname{clip}(1 - d / 2,\; 0,\; 1) \in [0, 1]$ (higher is better)
+- **Target proximity relevance (`match` mode)**: $r_{\text{target}} = \operatorname{clip}(1 - d / 2,\; 0,\; 1) \in [0, 1]$ (higher is better)
+- **Direction-aware relevance (`shift` mode)**: When explicit current coordinates $C = (c_v, c_a)$ are supplied and $\|T - C\|_2 > 10^{-12}$, let $D = T - C$ and $P = S - C$ for candidate $S = (\hat{v}, \hat{a})$:
+  - For $\|P\|_2 > 10^{-12}$: $\cos(\theta) = \operatorname{clip}\!\left(\frac{D \cdot P}{\|D\|_2 \|P\|_2},\; -1,\; 1\right)$ and $r_{\text{dir}} = \frac{1 + \cos(\theta)}{2} \in [0, 1]$.
+  - For $\|P\|_2 \le 10^{-12}$ (candidate at $C$): neutral $r_{\text{dir}} = 0.5$.
+  - Blended shift relevance ($\alpha = 0.65$ initial design hyperparameter):
+    $$r_{\text{shift}} = \operatorname{clip}\!\left(\alpha\, r_{\text{target}} + (1 - \alpha)\, r_{\text{dir}},\; 0,\; 1\right)$$
+  - If $C$ is not provided or $\|T - C\|_2 \le 10^{-12}$, `shift` deterministically falls back to $r_{\text{target}}$.
 - **Baseline sort & tie-breaking**: Deterministic `mergesort` by `(-relevance_score, +emotional_distance, +song_id)`.
 - **Greedy MMR diversity** (when $\lambda > 0$, scanning top $\min(N, \max(50, 10 \cdot \text{top\_n}))$ candidates):
   $$\text{MMR}(c) = (1 - \lambda)\,r(c) + \lambda \min_{s \in S} \frac{|\hat{v}_c - \hat{v}_s| + |\hat{a}_c - \hat{a}_s|}{4}$$
+  (Uses $r_{\text{target}}$ in `match` mode and $r_{\text{shift}}$ in `shift` mode.)
 
 ---
 
 ## 6. `match` vs. `shift` Modes
 | Aspect | `match` mode | `shift` mode | Evidence |
 | :--- | :--- | :--- | :--- |
-| Target handling | Uses `target_valence`, `target_arousal` directly | Uses `target_valence`, `target_arousal` directly | `recommend.py::recommend_music` |
-| Ranking formula | Weighted $L_1$ distance + relevance | Identical formula | `recommend.py::recommend_music` |
-| Diversity | Identical greedy MMR | Identical greedy MMR | `recommend.py::recommend_music` |
-| Output differences | Standard target explanation | Framing text mentions `current_*` -> `target_*` if both `current_valence` and `current_arousal` are provided | `recommend.py::_build_explanation` |
-
-**Limitation**: `match` and `shift` currently produce **identical** track rankings under identical target coordinates.
+| Target handling | Uses `target_valence`, `target_arousal` | Uses `target_valence`, `target_arousal` and optional `current_valence`, `current_arousal` | `recommend.py::recommend_music` |
+| Ranking formula | Target proximity $r_{\text{target}}$ | $\alpha\, r_{\text{target}} + (1 - \alpha)\, r_{\text{dir}}$ ($\alpha = 0.65$) when $C$ is provided and $T \ne C$; else $r_{\text{target}}$ | `recommend.py::_compute_directional_alignment`, `_compute_shift_relevance` |
+| Diversity | Greedy MMR with $r_{\text{target}}$ | Greedy MMR with $r_{\text{shift}}$ | `recommend.py::recommend_music` |
+| Output differences | Standard target explanation | Directional explanation when active; explicit fallback note when $C$ is missing or $C = T$ | `recommend.py::_build_explanation` |
 
 ---
 
@@ -89,7 +94,7 @@ All paths below are placeholders; do not commit personal machine paths or privat
 ## 8. Current Limitations
 - External DEAM/SDD datasets, trained `.joblib` models, and local audio files are not bundled in this repository.
 - Offline model performance metrics from prior experiments are not independently reproduced in this integration repository.
-- `match` and `shift` modes share identical ranking logic.
+- `shift` mode ranking is heuristic ($\alpha = 0.65$ is an initial design hyperparameter, not empirically optimized) and does not infer listener emotional state or establish therapeutic outcomes.
 - No user-history personalization, collaborative filtering, or feedback-driven model retraining is implemented (`feedback.py` only appends JSONL records).
 - The runtime curated catalogue CSV and audio files are external local resources; a clean repository checkout requires the catalogue and audio directory to be configured separately.
 - Recommendations are not medical diagnoses or clinically validated therapy; public audio redistribution rights are not established.
