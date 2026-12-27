@@ -24,6 +24,17 @@ REQUIRED_SAFETY_FIELDS = {
 }
 
 
+KNOWN_SUPPORT_LEVELS = frozenset(
+    {
+        "urgent_support",
+        "professional_support",
+        "guided_support",
+        "self_care",
+        "undetermined",
+    }
+)
+
+
 def _nullable_bool(value: Any) -> bool:
     return value is None or isinstance(value, bool)
 
@@ -52,14 +63,7 @@ def validate_safety_assessment(safety_assessment: Any) -> None:
         if not isinstance(value, str) or not value.strip():
             raise SafetyAdapterError(f"Invalid {field}.")
 
-    allowed_support_levels = {
-        "urgent_support",
-        "professional_support",
-        "guided_support",
-        "self_care",
-        "undetermined",
-    }
-    if safety_assessment["support_level"] not in allowed_support_levels:
+    if safety_assessment["support_level"] not in KNOWN_SUPPORT_LEVELS:
         raise SafetyAdapterError("Invalid support_level.")
 
     for field in (

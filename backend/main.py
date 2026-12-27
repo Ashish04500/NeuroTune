@@ -1,7 +1,10 @@
 ﻿from contextlib import asynccontextmanager
+from pathlib import Path
+import re
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -17,6 +20,8 @@ from backend.schemas import (
     FeedbackResponse,
     CompleteAssessmentRequest,
     CompleteAssessmentResponse,
+    Phase5MusicRecommendationRequest,
+    Phase5MusicRecommendationResponse,
 )
 from backend.services.emotion_service import (
     create_emotional_assessment,
@@ -36,6 +41,15 @@ from backend.services.assessment_workflow_service import (
     AssessmentWorkflowError,
     run_assessment_workflow,
 )
+from backend.services.phase5_music_service import (
+    AudioConfigError,
+    TrackNotFoundError,
+    UnsupportedAudioError,
+    build_server_safety_gate,
+    recommend_curated_music,
+    resolve_approved_track_audio,
+)
+from ml.music_emotion.curated_catalog import CuratedCatalogError
 
 
 @asynccontextmanager
@@ -285,6 +299,153 @@ def get_completed_assessment(
         "recommendation_result": record.recommendation_result,
         "created_at": record.created_at,
     }
+
+
+@app.post(
+    "/api/assessments/completed/{completed_assessment_id}/music-recommendations",
+    response_model=Phase5MusicRecommendationResponse,
+)
+def get_completed_assessment_music_recommendations(
+    completed_assessment_id: int,
+    payload: Phase5MusicRecommendationRequest,
+    db: Session = Depends(get_db),
+    student: Student = Depends(get_current_student),
+):
+    record = db.get(CompletedAssessment, completed_assessment_id)
+    if record is None or record.student_id != student.id:
+        raise HTTPException(status_code=404, detail="Assessment not found.")
+
+    safety_gate = build_server_safety_gate(
+        record.safety_assessment,
+        record.recommendation_result,
+    )
+
+    try:
+        result = recommend_curated_music(
+            safety_gate,
+            target_valence=payload.target_valence,
+            target_arousal=payload.target_arousal,
+            mode=payload.mode,
+            top_n=payload.top_n,
+            valence_weight=payload.valence_weight,
+            arousal_weight=payload.arousal_weight,
+            diversity_strength=payload.diversity_strength,
+            current_valence=payload.current_valence,
+            current_arousal=payload.current_arousal,
+        )
+    except (FileNotFoundError, CuratedCatalogError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Curated music catalogue or audio directory is not configured.",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    return {
+        "assessment_id": record.id,
+        **result,
+    }
+
+
+_BYTE_RANGE_RE = re.compile(r"^bytes=(\d*)-(\d*)$")
+
+
+def _parse_single_byte_range(range_header: str, file_size: int) -> tuple[int, int] | None:
+    """Parse an HTTP Range header for a single byte range; return None if unsatisfiable."""
+    match = _BYTE_RANGE_RE.fullmatch(range_header.strip())
+    if not match or file_size <= 0:
+        return None
+    start_str, end_str = match.groups()
+    if not start_str and not end_str:
+        return None
+
+    if not start_str:
+        suffix_len = int(end_str)
+        if suffix_len <= 0:
+            return None
+        start = max(0, file_size - suffix_len)
+        end = file_size - 1
+        return start, end
+
+    start = int(start_str)
+    if start >= file_size:
+        return None
+    end = int(end_str) if end_str else file_size - 1
+    end = min(end, file_size - 1)
+    if start > end:
+        return None
+    return start, end
+
+
+def _iter_file_range(path: Path, start: int, end: int, chunk_size: int = 65536):
+    remaining = end - start + 1
+    with path.open("rb") as handle:
+        handle.seek(start)
+        while remaining > 0:
+            data = handle.read(min(chunk_size, remaining))
+            if not data:
+                break
+            remaining -= len(data)
+            yield data
+
+
+@app.get("/api/music/tracks/{track_id}/audio")
+def stream_curated_track_audio(
+    track_id: str,
+    range_header: str | None = Header(default=None, alias="Range"),
+    student: Student = Depends(get_current_student),
+):
+    del student  # Authenticated student required; no per-track ownership restriction.
+    try:
+        audio_path, mime_type = resolve_approved_track_audio(track_id)
+    except AudioConfigError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Curated music catalogue or audio directory is not configured.",
+        ) from exc
+    except TrackNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except UnsupportedAudioError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    file_size = audio_path.stat().st_size
+    base_headers = {
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "private, no-store",
+    }
+
+    if range_header is not None:
+        parsed = _parse_single_byte_range(range_header, file_size)
+        if parsed is None:
+            return Response(
+                status_code=416,
+                headers={
+                    **base_headers,
+                    "Content-Range": f"bytes */{file_size}",
+                },
+            )
+        start, end = parsed
+        content_length = end - start + 1
+        return StreamingResponse(
+            _iter_file_range(audio_path, start, end),
+            status_code=206,
+            media_type=mime_type,
+            headers={
+                **base_headers,
+                "Content-Range": f"bytes {start}-{end}/{file_size}",
+                "Content-Length": str(content_length),
+            },
+        )
+
+    return StreamingResponse(
+        _iter_file_range(audio_path, 0, max(0, file_size - 1)) if file_size > 0 else iter(()),
+        status_code=200,
+        media_type=mime_type,
+        headers={
+            **base_headers,
+            "Content-Length": str(file_size),
+        },
+    )
 
 
 @app.get(

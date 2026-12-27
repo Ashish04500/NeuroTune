@@ -1,6 +1,8 @@
 from datetime import datetime
+import math
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator, model_validator
 
 
 # -------------------------
@@ -104,3 +106,74 @@ class CompleteAssessmentResponse(BaseModel):
     emotional_profile: dict
     safety_assessment: dict
     recommendation_result: dict
+
+
+# -------------------------
+# Phase 5 Music Recommendations
+# -------------------------
+
+class Phase5MusicRecommendationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    target_valence: float = Field(ge=-1.0, le=1.0)
+    target_arousal: float = Field(ge=-1.0, le=1.0)
+    mode: Literal["match", "shift"] = "match"
+    top_n: StrictInt = Field(default=5, ge=1, le=50)
+    valence_weight: float = Field(default=0.5, ge=0.0, le=1.0)
+    arousal_weight: float = Field(default=0.5, ge=0.0, le=1.0)
+    diversity_strength: float = Field(default=0.0, ge=0.0, le=1.0)
+    current_valence: float | None = Field(default=None, ge=-1.0, le=1.0)
+    current_arousal: float | None = Field(default=None, ge=-1.0, le=1.0)
+
+    @model_validator(mode="after")
+    def validate_finite_and_weights(self) -> "Phase5MusicRecommendationRequest":
+        for name in (
+            "target_valence",
+            "target_arousal",
+            "valence_weight",
+            "arousal_weight",
+            "diversity_strength",
+            "current_valence",
+            "current_arousal",
+        ):
+            val = getattr(self, name)
+            if val is not None and not math.isfinite(val):
+                raise ValueError(f"{name} must be finite.")
+        if abs((self.valence_weight + self.arousal_weight) - 1.0) > 1e-9:
+            raise ValueError("valence_weight + arousal_weight must sum to 1.0.")
+        return self
+
+
+class Phase5RecommendedTrack(BaseModel):
+    rank: int
+    track_id: str
+    title: str
+    artist: str
+    duration_seconds: float
+    predicted_valence: float
+    predicted_arousal: float
+    valence_distance: float
+    arousal_distance: float
+    emotional_distance: float
+    relevance_score: float
+    explanation: str
+    license_name: str
+    license_url: str
+    source_url: str
+    attribution_text: str
+    playback_url: str | None = None
+
+
+class Phase5MusicRecommendationResponse(BaseModel):
+    assessment_id: int
+    status: str
+    support_level: str | None
+    music_recommendations_allowed: bool
+    mandatory_safety_guidance: list[dict[str, Any]]
+    mode: str
+    target_profile: dict[str, float]
+    current_profile: dict[str, float] | None = None
+    weights: dict[str, float] | None = None
+    diversity_strength: float | None = None
+    recommendations: list[Phase5RecommendedTrack]
+    limitations: list[str]

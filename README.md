@@ -45,3 +45,17 @@ Run: `python -m pytest -q`
 
 ## Disclaimer
 NeuroTune is an educational emotional well-being project, not a medical diagnostic or treatment tool.
+
+## Phase 5 Music Recommendation & Audio Integration
+
+- **Recommendation endpoint**: `POST /api/assessments/completed/{completed_assessment_id}/music-recommendations` (JWT Bearer authenticated, enforces `CompletedAssessment.student_id == student.id`, and requires explicit server-side `music_recommendations_allowed: true`).
+- **Audio streaming endpoint**: `GET /api/music/tracks/{track_id}/audio` (JWT Bearer authenticated, resolves numeric `track_id` through the validated catalogue, prevents path/symlink traversal, and supports HTTP `Range` requests with `200`/`206`/`416`).
+- **Environment variables** (set in local `.env` or shell; `backend/auth.py` loads root `.env` automatically):
+  - `NEUROTUNE_MUSIC_CATALOG_PATH`: Path to `curated_music_catalog.csv`
+  - `NEUROTUNE_AUDIO_DIR`: Path to the local curated audio directory
+- **Frontend integration**: `Phase5MusicRecommendations.jsx` extends the `Results` view, collects user-selected valence/arousal preferences, fetches recommendations, and plays audio via authenticated `fetch` -> `Blob` -> `URL.createObjectURL` with cleanup on track switch, logout, or safety suspension.
+- **Safety & prototype limitations**:
+  - Assessments without explicit server-side `music_recommendations_allowed: true` (as well as `urgent_support` or `routine_activities_suspended: true`) remain fail-closed (`safety_suspended`).
+  - User-selected valence/arousal coordinates reflect music preferences, not clinical diagnoses or inferred emotional states.
+  - CC BY attribution metadata (`attribution_text`, `license_name`, `license_url`, `source_url`) is displayed; local audio files are not included in Git and are not cleared for public redistribution.
+  - `MusicSession` currently references `emotional_assessments.id` rather than `completed_assessments.id`, so Phase 5 playback is not yet persisted to `music_sessions`.

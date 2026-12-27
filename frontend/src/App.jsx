@@ -1,5 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import questionnaire from "./data/questionnaire.json";
+import Phase5MusicRecommendations from "./components/Phase5MusicRecommendations";
 import "./App.css";
 
 const API = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
@@ -345,7 +346,7 @@ function RecommendationCards({ items, mandatory = false }) {
   );
 }
 
-function Results({ result, onRestart, onLogout }) {
+function Results({ result, token, onRestart, onLogout }) {
   const recommendationResult = result?.recommendation_result || {};
   const recommendations = recommendationResult.recommendations || [];
   const mandatoryGuidance = recommendationResult.mandatory_safety_guidance || [];
@@ -467,6 +468,14 @@ function Results({ result, onRestart, onLogout }) {
           </div>
         )}
 
+        <Phase5MusicRecommendations
+          assessmentId={result?.assessment_id}
+          token={token}
+          apiBaseUrl={API}
+          routineSuspended={routineSuspended}
+          urgent={urgent}
+        />
+
         {mlProfile?.status === "complete" && (
           <section className="ml-profile-card">
             <span className="section-kicker">EXPLORATORY MACHINE-LEARNING PROFILE</span>
@@ -575,7 +584,14 @@ export default function App() {
   }
 
   if (result) {
-    return <Results result={result} onRestart={() => setResult(null)} onLogout={logout} />;
+    return (
+      <Results
+        result={result}
+        token={token}
+        onRestart={() => setResult(null)}
+        onLogout={logout}
+      />
+    );
   }
 
   return (
