@@ -112,3 +112,23 @@ All paths below are placeholders; do not commit personal machine paths or privat
 ## License & Citation
 The DEAM dataset is distributed under a non-commercial research license and is not redistributed here.
 > Aljanaki, A., Yang, Y.-H., & Soleymani, M. (2017). Developing a benchmark for emotional analysis of music. *PLOS ONE*, 12(3), e0173392. https://doi.org/10.1371/journal.pone.0173392
+
+---
+
+## 10. Recommendation Ranking Evaluation
+- **Purpose**: Reproducibly evaluate `recommend_music()` algorithmic behaviour across `match` and `shift` modes, `diversity_strength`, weight configurations, and fallback rules using a deterministic 20-track synthetic catalogue (`ml/music_emotion/evaluate_recommendation.py`).
+- **Synthetic catalogue disclaimer**: All tracks and coordinates are synthetic fixtures spanning all four valence/arousal quadrants; they do **not** validate clinical efficacy, therapeutic outcomes, real-user satisfaction, or external DEAM model performance.
+- **Descriptive metrics**:
+  - Mean weighted target emotional distance (`emotional_distance`) and independent target proximity (`clip(1 - emotional_distance / 2, 0, 1)`).
+  - Mean directional alignment (`(1 + clipped_cosine(T - C, S - C)) / 2`, or `N/A` when `C == T`).
+  - Normalized pairwise Euclidean emotional diversity in `[0, 1]`.
+  - Ranking differences (`diff_positions`, `top1_changed`, `top_k_overlap`), determinism (3 repeated runs), and uniqueness.
+- **Execution command**:
+  ```powershell
+  .\.venv-v3\Scripts\python.exe -m ml.music_emotion.evaluate_recommendation
+  ```
+- **High-level findings (from synthetic run)**:
+  - `shift` altered rankings in 4 of 5 nonzero transitions (and matched `match` on `No emotional transition`); under `arousal-heavy (0.2/0.8)` weights on a positive valence shift, `match` picked an opposite-valence track (`align=0.7928`) whereas `shift` preserved directional alignment (`0.9852`).
+  - Increasing `diversity_strength` from `0.0` to `1.0` increased pairwise emotional diversity (`0.2205` to `0.4617` on positive valence; `0.1505` to `0.4532` on diagonal) while reducing mean target proximity (`0.8930` to `0.7000`; `0.9160` to `0.6850`).
+  - `shift` without current coordinates or with `current == target` matched `match` ordering and target proximity identically.
+- **Limitations**: Synthetic coordinates only; $\alpha = 0.65$ is not empirically optimized; directional cosine is unweighted while target distance is weighted.
