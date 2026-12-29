@@ -61,7 +61,7 @@ Given normalized target $T = (v_t, a_t) \in [-1, 1]^2$, weights $w_v, w_a \ge 0$
 - **Direction-aware relevance (`shift` mode)**: When explicit current coordinates $C = (c_v, c_a)$ are supplied and $\|T - C\|_2 > 10^{-12}$, let $D = T - C$ and $P = S - C$ for candidate $S = (\hat{v}, \hat{a})$:
   - For $\|P\|_2 > 10^{-12}$: $\cos(\theta) = \operatorname{clip}\!\left(\frac{D \cdot P}{\|D\|_2 \|P\|_2},\; -1,\; 1\right)$ and $r_{\text{dir}} = \frac{1 + \cos(\theta)}{2} \in [0, 1]$.
   - For $\|P\|_2 \le 10^{-12}$ (candidate at $C$): neutral $r_{\text{dir}} = 0.5$.
-  - Blended shift relevance ($\alpha = 0.65$ initial design hyperparameter):
+  - Blended shift relevance ($\alpha = 0.65$ initial design hyperparameter; directional alignment uses unweighted geometric cosine similarity while $r_{\text{target}}$ uses $(w_v, w_a)$):
     $$r_{\text{shift}} = \operatorname{clip}\!\left(\alpha\, r_{\text{target}} + (1 - \alpha)\, r_{\text{dir}},\; 0,\; 1\right)$$
   - If $C$ is not provided or $\|T - C\|_2 \le 10^{-12}$, `shift` deterministically falls back to $r_{\text{target}}$.
 - **Baseline sort & tie-breaking**: Deterministic `mergesort` by `(-relevance_score, +emotional_distance, +song_id)`.

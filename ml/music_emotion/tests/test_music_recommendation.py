@@ -413,3 +413,234 @@ def test_shift_mode_boundaries_determinism_diversity_and_contract() -> None:
             top_n=10,
             catalog_df=cat,
         )
+
+
+def test_match_fixed_expected_outputs_across_weight_configs() -> None:
+    """Step 2: Independently calculated expected distances, scores, and ordering for MATCH."""
+    # Target: (0.4, -0.2)
+    # Track 10: (0.4, 0.2)  -> dv=0.0, da=0.4
+    # Track 20: (0.0, -0.2) -> dv=0.4, da=0.0
+    # Track 30: (0.2, 0.0)  -> dv=0.2, da=0.2
+    # Track 40: (0.2, 0.0)  -> dv=0.2, da=0.2 (ties with 30; 30 < 40)
+    cat = pd.DataFrame(
+        {
+            "song_id": [40, 20, 10, 30],
+            "predicted_valence": [0.2, 0.0, 0.4, 0.2],
+            "predicted_arousal": [0.0, -0.2, 0.2, 0.0],
+        }
+    )
+
+    # Default / equal weights (0.5, 0.5): all have d = 0.2 -> r = 0.9; tie-break by song_id
+    res_default = recommend_music(target_valence=0.4, target_arousal=-0.2, top_n=4, catalog_df=cat)
+    assert [r["song_id"] for r in res_default["recommendations"]] == [10, 20, 30, 40]
+    for item in res_default["recommendations"]:
+        assert item["emotional_distance"] == 0.2
+        assert item["relevance_score"] == 0.9
+
+    # Unequal weights (0.7, 0.3):
+    # Track 10: 0.7*0.0 + 0.3*0.4 = 0.12 -> r = 0.94
+    # Track 30/40: 0.7*0.2 + 0.3*0.2 = 0.20 -> r = 0.90
+    # Track 20: 0.7*0.4 + 0.3*0.0 = 0.28 -> r = 0.86
+    res_unequal = recommend_music(
+        target_valence=0.4,
+        target_arousal=-0.2,
+        valence_weight=0.7,
+        arousal_weight=0.3,
+        top_n=4,
+        catalog_df=cat,
+    )
+    assert [r["song_id"] for r in res_unequal["recommendations"]] == [10, 30, 40, 20]
+    assert [r["emotional_distance"] for r in res_unequal["recommendations"]] == [0.12, 0.2, 0.2, 0.28]
+    assert [r["relevance_score"] for r in res_unequal["recommendations"]] == [0.94, 0.9, 0.9, 0.86]
+
+    # Valence-only (1.0, 0.0):
+    # Track 10: 0.0 (r=1.0), Track 30/40: 0.2 (r=0.9), Track 20: 0.4 (r=0.8)
+    res_val = recommend_music(
+        target_valence=0.4,
+        target_arousal=-0.2,
+        valence_weight=1.0,
+        arousal_weight=0.0,
+        top_n=4,
+        catalog_df=cat,
+    )
+    assert [r["song_id"] for r in res_val["recommendations"]] == [10, 30, 40, 20]
+    assert [r["relevance_score"] for r in res_val["recommendations"]] == [1.0, 0.9, 0.9, 0.8]
+
+    # Arousal-only (0.0, 1.0):
+    # Track 20: 0.0 (r=1.0), Track 30/40: 0.2 (r=0.9), Track 10: 0.4 (r=0.8)
+    res_aro = recommend_music(
+        target_valence=0.4,
+        target_arousal=-0.2,
+        valence_weight=0.0,
+        arousal_weight=1.0,
+        top_n=4,
+        catalog_df=cat,
+    )
+    assert [r["song_id"] for r in res_aro["recommendations"]] == [20, 30, 40, 10]
+    assert [r["relevance_score"] for r in res_aro["recommendations"]] == [1.0, 0.9, 0.9, 0.8]
+
+
+def test_shift_alignment_edge_cases_and_unequal_weights() -> None:
+    """Steps 3 & 5: Forward, opposite, perpendicular, near-zero, partial current, and unequal weights."""
+    # C = (0.0, 0.0), T = (0.4, 0.0) -> D = (0.4, 0.0)
+    # 1: forward (0.4, 0.0) -> cos=+1.0, dir=1.0, d=0.0, r_target=1.0 -> r_shift=1.0
+    # 2: perpendicular (0.0, 0.4) -> cos=0.0, dir=0.5
+    # 3: opposite (-0.4, 0.0) -> cos=-1.0, dir=0.0
+    # 4: zero candidate at C (0.0, 0.0) -> dir=0.5
+    cat = pd.DataFrame(
+        {
+            "song_id": [1, 2, 3, 4],
+            "predicted_valence": [0.4, 0.0, -0.4, 0.0],
+            "predicted_arousal": [0.0, 0.4, 0.0, 0.0],
+        }
+    )
+    res = recommend_music(
+        target_valence=0.4,
+        target_arousal=0.0,
+        current_valence=0.0,
+        current_arousal=0.0,
+        mode="shift",
+        top_n=4,
+        catalog_df=cat,
+    )
+    by_id = {r["song_id"]: r for r in res["recommendations"]}
+    assert by_id[1]["relevance_score"] == 1.0
+    # Track 2: dv=0.4, da=0.4 -> d=0.4, r_target=0.8 -> 0.65*0.8 + 0.35*0.5 = 0.695
+    # Track 4: dv=0.4, da=0.0 -> d=0.2, r_target=0.9 -> 0.65*0.9 + 0.35*0.5 = 0.76
+    # Track 3: dv=0.8, da=0.0 -> d=0.4, r_target=0.8 -> 0.65*0.8 + 0.35*0.0 = 0.52
+    assert by_id[4]["relevance_score"] == 0.76
+    assert by_id[2]["relevance_score"] == 0.695
+    assert by_id[3]["relevance_score"] == 0.52
+
+    # Near-zero transition vector (norm <= 1e-12) falls back deterministically
+    near_zero = recommend_music(
+        target_valence=0.4,
+        target_arousal=0.0,
+        current_valence=0.4 - 5e-13,
+        current_arousal=0.0,
+        mode="shift",
+        top_n=4,
+        catalog_df=cat,
+    )
+    assert all(math.isfinite(r["relevance_score"]) for r in near_zero["recommendations"])
+    assert "identical" in near_zero["recommendations"][0]["explanation"]
+
+    # Missing only one current coordinate -> current_profile is None, falls back cleanly
+    partial_cur = recommend_music(
+        target_valence=0.4,
+        target_arousal=0.0,
+        current_valence=0.0,
+        mode="shift",
+        top_n=4,
+        catalog_df=cat,
+    )
+    assert partial_cur["current_profile"] is None
+    assert "current coordinates not provided" in partial_cur["recommendations"][0]["explanation"]
+
+    # Unequal weights in shift mode (valence-heavy and arousal-heavy) remain bounded & finite
+    for vw, aw in ((0.8, 0.2), (0.2, 0.8)):
+        uw = recommend_music(
+            target_valence=0.4,
+            target_arousal=0.0,
+            current_valence=0.0,
+            current_arousal=0.0,
+            valence_weight=vw,
+            arousal_weight=aw,
+            mode="shift",
+            top_n=4,
+            catalog_df=cat,
+        )
+        for item in uw["recommendations"]:
+            assert math.isfinite(item["emotional_distance"])
+            assert 0.0 <= item["relevance_score"] <= 1.0
+
+    # Identical track coordinates tie-break deterministically by song_id
+    dup_coords = pd.DataFrame(
+        {
+            "song_id": [30, 10, 20],
+            "predicted_valence": [0.2, 0.2, 0.2],
+            "predicted_arousal": [0.1, 0.1, 0.1],
+        }
+    )
+    tied = recommend_music(
+        target_valence=0.4,
+        target_arousal=0.0,
+        current_valence=0.0,
+        current_arousal=0.0,
+        mode="shift",
+        top_n=3,
+        catalog_df=dup_coords,
+    )
+    assert [r["song_id"] for r in tied["recommendations"]] == [10, 20, 30]
+
+
+def test_contract_edge_cases_and_response_schema(tmp_path: Path) -> None:
+    """Steps 4, 7, 8: Invalid inputs, empty/single-track catalogues, and exact response schema."""
+    empty_cat = pd.DataFrame({"song_id": [], "predicted_valence": [], "predicted_arousal": []})
+    with pytest.raises(ValueError, match="exceed catalogue size"):
+        recommend_music(target_valence=0.0, target_arousal=0.0, top_n=1, catalog_df=empty_cat)
+
+    single_cat = pd.DataFrame({"song_id": [7], "predicted_valence": [0.1], "predicted_arousal": [-0.1]})
+    single_res = recommend_music(target_valence=0.0, target_arousal=0.0, top_n=1, catalog_df=single_cat)
+    assert len(single_res["recommendations"]) == 1
+    with pytest.raises(ValueError, match="exceed catalogue size"):
+        recommend_music(target_valence=0.0, target_arousal=0.0, top_n=2, catalog_df=single_cat)
+
+    # Exact top-level and per-item response keys + JSON serializability
+    assert set(single_res.keys()) == {
+        "recommendation_engine_version",
+        "mode",
+        "target_profile",
+        "current_profile",
+        "weights",
+        "diversity_strength",
+        "top_n",
+        "recommendations",
+        "limitations",
+    }
+    assert set(single_res["recommendations"][0].keys()) == {
+        "rank",
+        "song_id",
+        "label",
+        "predicted_valence",
+        "predicted_arousal",
+        "valence_distance",
+        "arousal_distance",
+        "emotional_distance",
+        "relevance_score",
+        "explanation",
+    }
+    json.dumps(single_res)  # Must serialize cleanly without NumPy scalar objects
+
+    # Invalid current coordinates, NaN, inf, bool, diversity_strength
+    for bad_val in (float("nan"), float("inf"), -1.5, 1.5, True):
+        with pytest.raises(ValueError):
+            recommend_music(
+                target_valence=0.0,
+                target_arousal=0.0,
+                current_valence=bad_val,  # type: ignore[arg-type]
+                top_n=1,
+                catalog_df=single_cat,
+            )
+    for bad_div in (-0.1, 1.1, float("nan"), True):
+        with pytest.raises(ValueError):
+            recommend_music(
+                target_valence=0.0,
+                target_arousal=0.0,
+                diversity_strength=bad_div,  # type: ignore[arg-type]
+                top_n=1,
+                catalog_df=single_cat,
+            )
+
+    # CSV missing required column & duplicate song_id rejected by load_music_catalog
+    bad_cols_csv = tmp_path / "missing_col.csv"
+    pd.DataFrame({"song_id": [1], "predicted_valence": [0.0]}).to_csv(bad_cols_csv, index=False)
+    with pytest.raises(DeamValidationError, match="missing required columns"):
+        load_music_catalog(bad_cols_csv)
+
+    dup_csv = tmp_path / "dup_ids.csv"
+    pd.DataFrame(
+        {"song_id": [1, 1], "predicted_valence": [0.0, 0.1], "predicted_arousal": [0.0, 0.1]}
+    ).to_csv(dup_csv, index=False)
+    with pytest.raises(DeamValidationError, match="duplicate song_id"):
+        load_music_catalog(dup_csv)
